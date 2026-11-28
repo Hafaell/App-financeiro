@@ -54,6 +54,8 @@ export interface ConfigDizimo {
   percentual: number
   valor: number
   mes: string
+  receitas: number
+  devido: number
 }
 
 export interface Resumo {

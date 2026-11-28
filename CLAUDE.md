@@ -16,9 +16,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Cartões:** Inter e Nubank (cadastráveis; cada um tem cor).
 - **Compra:** lançamento de cartão num mês, com `parcelas` (`3/12`, vazio = à vista 1/1) e `valor_parcela`.
 - **Empréstimo:** compra com `pessoa` preenchida (ex.: Benzinho, Avô, Pai). `pessoa` vazia ou "." é compra do próprio Rafael e entra em "meu cartão". Não existe campo separado de empréstimo para o usuário.
-- **Recorrente:** o item continua no mês seguinte na virada, sem avançar parcela (assinaturas, DIZ., Investimento). Não é o mesmo que empréstimo.
+- **Recorrente:** o item continua no mês seguinte na virada, sem avançar parcela (assinaturas, Investimento). Não é o mesmo que empréstimo.
 - **Receitas / despesas:** lançamentos à parte dos cartões. Só compras e despesas têm categoria; receitas não.
 - **Categorias:** Alimentação, Assinaturas, Investimento, Lazer, Outros, Saúde, Transporte (editáveis; cada uma pode ter orçamento mensal). Não crie categoria sem o usuário pedir.
+- **Dízimo:** despesa chamada "Dízimo" que o sistema cria e mantém sozinha em cada mês aberto (`nucleo/dizimo.py`, chamada pela fachada `Financas`). Automático = 10% de todas as receitas do mês; manual = outro percentual das receitas ou um valor do mês. A escolha fica na tabela `meta` (chaves `dizimo_*`). Não é recorrente: a virada não a copia, a sincronização cria a do mês novo. Uma despesa lançada à mão como "DIZ." ou "Dízimo" é aproveitada, não duplicada.
 - **Pagamento:** valor que uma pessoa devolveu; abate o "em aberto" dela.
 - **Mês aberto (sessão):** só meses abertos recebem lançamentos. Mês vazio nas ferramentas = mês atual (o mais recente aberto).
 - **Virada de mês:** abre o mês seguinte copiando o atual (recorrentes ficam, parcelas x<y avançam, x=y e à vista saem, receitas são copiadas, caixinhas não mudam).

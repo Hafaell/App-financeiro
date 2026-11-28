@@ -39,7 +39,7 @@ export function ReceitasDespesas() {
             {(['despesas', 'receitas'] as Tabela[]).map((t) => (
               <div key={t} className={aba === t ? '' : 'so-pc'}>
                 <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
-                {t === 'despesas' && <Dizimo receitas={dados.receitas} despesas={dados.despesas} />}
+                {t === 'despesas' && <Dizimo recarregar={tentarDeNovo} />}
               </div>
             ))}
           </div>
@@ -52,7 +52,7 @@ export function ReceitasDespesas() {
 }
 
 function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; abrir: (l?: Lancamento) => void }) {
-  const { mes, nomeCategoria } = useEstado()
+  const { mes, nomeCategoria, avisar } = useEstado()
   const despesa = tabela === 'despesas'
   const selecao = useSelecao(`${mes}|${tabela}`)
   const lote = itens.map((l) => ({ id: l.id, valor: l.valor }))
@@ -70,12 +70,14 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
           {itens.map((l) => (
             <li key={l.id} className={selecao.ativo ? `com-caixa${selecao.ids.has(l.id) ? ' marcada' : ''}` : undefined}>
               <CaixaLinha selecao={selecao} id={l.id} />
-              <button className="linha" onClick={() => (selecao.ativo ? selecao.alternar(l.id) : abrir(l))}>
+              <button className="linha" onClick={() => (selecao.ativo ? selecao.alternar(l.id) : despesa && ehDizimoAutomatico(l) ?
+                avisar('O dízimo é calculado sozinho. Para mudar, use a seção Dízimo.') : abrir(l))}>
                 <span className="linha-principal">
                   <span className="linha-titulo">{l.descricao}</span>
                   <span className="linha-meta">
                     {despesa && <span>{nomeCategoria(l.categoria_id)}</span>}
                     {l.recorrente ? <span className="etiqueta">Recorrente</span> : null}
+                    {despesa && ehDizimoAutomatico(l) && <span className="etiqueta">Automático</span>}
                     <span>Lançado em {data(l.data_lancamento)}</span>
                   </span>
                 </span>
@@ -89,16 +91,13 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
   )
 }
 
-/** Dízimo: automático (10% de todas as receitas) ou manual (outro percentual das receitas, ou um valor). */
-const PERCENTUAL_AUTOMATICO = 10
+/** Dízimo: automático (10% de todas as receitas) ou manual (outro percentual das receitas, ou um valor).
+ *  Em qualquer modo o servidor mantém a despesa "Dízimo" na lista de Despesas, sozinho. */
+const NOME_DIZIMO = 'Dízimo'
+const ehDizimoAutomatico = (l: Lancamento) => l.descricao.trim() === NOME_DIZIMO
 
-/** Despesa que já é o dízimo lançado (a descrição começa com "DIZ", como "DIZ." ou "Dízimo"). */
-const ehDizimo = (descricao: string) => /^\s*d[ií]z/i.test(descricao)
-
-const arredondar = (v: number) => Math.round(v * 100) / 100
-
-function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lancamento[] }) {
-  const { mes, avisar } = useEstado()
+function Dizimo({ recarregar }: { recarregar: () => void }) {
+  const { mes, avisar, atualizar } = useEstado()
   const { dados: config, erro, tentarDeNovo } = useDados(() => get<ConfigDizimo>(`/api/dizimo${q({ mes })}`))
   const [base, setBase] = useState<'receita' | 'valor'>('receita')
   const [percentual, setPercentual] = useState('10')
@@ -118,7 +117,9 @@ function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lanc
     setFalha(null)
     try {
       await put('/api/dizimo', { mes, ...corpo })
+      await atualizar()
       tentarDeNovo()
+      recarregar()
       if (mensagem) avisar(mensagem)
     } catch (e) {
       setFalha(e instanceof Error ? e.message : String(e))
@@ -127,20 +128,16 @@ function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lanc
     }
   }
 
-  const totalReceitas = receitas.reduce((s, x) => s + x.valor, 0)
   const automatico = !config || config.modo === 'automatico'
   const porValor = !automatico && config?.base === 'valor'
-  const pct = automatico ? PERCENTUAL_AUTOMATICO : config?.percentual ?? PERCENTUAL_AUTOMATICO
-  const devido = porValor ? config?.valor ?? 0 : arredondar(totalReceitas * pct / 100)
-  const lancado = despesas.filter((d) => ehDizimo(d.descricao)).reduce((s, x) => s + x.valor, 0)
-  const falta = Math.max(0, arredondar(devido - lancado))
+  const pct = automatico ? 10 : config?.percentual ?? 10
   const comoCalculou = porValor
     ? 'Valor escolhido por você para este mês'
-    : `${String(pct).replace('.', ',')}% de ${brl(totalReceitas)} em receitas`
+    : `${String(pct).replace('.', ',')}% de ${brl(config?.receitas ?? 0)} em receitas`
 
   return (
     <Secao titulo="Dízimo"
-      descricao="Fica separado e não entra nos totais acima.">
+      descricao="Entra sozinho nas despesas, com o nome Dízimo. Você não precisa lançar.">
       {erro && !config ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
         <>
           <div className="dizimo-config">
@@ -181,18 +178,7 @@ function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lanc
                 <span className="linha-titulo">Dízimo do mês</span>
                 <span className="linha-meta"><span>{comoCalculou}</span></span>
               </span>
-              <Valor v={devido} />
-            </li>
-            <li className="linha">
-              <span className="linha-principal">
-                <span className="linha-titulo">Já lançado em despesas</span>
-                <span className="linha-meta"><span>Despesas cuja descrição começa com DIZ</span></span>
-              </span>
-              <Valor v={lancado} tom="positivo" />
-            </li>
-            <li className="linha">
-              <span className="linha-principal"><span className="linha-titulo">Falta separar</span></span>
-              <Valor v={falta} tom={falta > 0 ? 'aviso' : 'positivo'} />
+              <Valor v={config?.devido ?? 0} />
             </li>
           </ul>
         </>

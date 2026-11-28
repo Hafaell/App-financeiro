@@ -288,8 +288,9 @@ def test_previsao_bate_com_o_mes_que_a_virada_abre(tmp_path):
     previsao = app.previsao_proximo_mes()
     assert app.sessoes() == antes  # prever não grava nada
     assert previsao["meu_cartao"] == 321.9 and previsao["emprestimos"] == 250.0
-    assert previsao["despesas"] == 1250.0 and previsao["receitas"] == 4000.0
-    assert previsao["saldo"] == round(4000 - 1250 - 321.9, 2) and not previsao["ja_aberto"]
+    # despesas = Aluguel 1.100 + Dentista 150 + o Dízimo automático do mês novo (10% de 4.000 = 400)
+    assert previsao["despesas"] == 1650.0 and previsao["receitas"] == 4000.0
+    assert previsao["saldo"] == round(4000 - 1650 - 321.9, 2) and not previsao["ja_aberto"]
 
     novo = app.virar_mes()["novo"]
     real = app.resumo_mes(novo)

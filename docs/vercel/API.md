@@ -73,7 +73,7 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | PUT | `/api/categorias/{id}` | `atualizar_categoria(id, nome, cor, orcamento)` |
 | DELETE | `/api/categorias/{id}` | `apagar_categoria(id)` |
 | GET | `/api/dizimo` | `obter_dizimo(mes)`: modo (automático ou manual), base (receita ou valor), percentual e valor do mês |
-| PUT | `/api/dizimo` | `definir_dizimo(modo, base, percentual, valor, mes)`; guardado na tabela `meta`, sem script novo no Supabase |
+| PUT | `/api/dizimo` | `definir_dizimo(modo, base, percentual, valor, mes)`; guardado na tabela `meta`, sem script novo no Supabase. Também cria e atualiza a despesa "Dízimo" do mês |
 | GET | `/api/renda?mes=` | `obter_renda(mes)` |
 | PUT | `/api/renda` | `definir_renda(valor, mes)` |
 

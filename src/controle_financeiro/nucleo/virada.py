@@ -31,9 +31,10 @@ class Virada:
     - Receitas são copiadas. Caixinhas não mudam. O mês de origem não muda.
     """
 
-    def __init__(self, banco, meses):
+    def __init__(self, banco, meses, dizimo=None):
         self.banco = banco
         self.meses = meses
+        self.dizimo = dizimo
 
     def executar(self) -> dict:
         origem = self.meses.ativo()
@@ -96,6 +97,8 @@ class Virada:
             "SELECT * FROM despesas WHERE mes = ?", (origem,)) if descricao_seguinte(d) is not None)
         receitas = self.banco.consultar(
             "SELECT COALESCE(SUM(valor), 0) AS total FROM receitas WHERE mes = ?", (origem,))[0]["total"]
+        if self.dizimo:  # o mês novo já nasce com a despesa Dízimo, calculada sobre as receitas copiadas
+            despesas += self.dizimo.prever(novo, receitas)
         return {
             "origem": origem, "mes": novo, "nome": nome_mes(novo),
             "ja_aberto": novo in self.meses.sessoes(),

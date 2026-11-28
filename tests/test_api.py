@@ -63,7 +63,8 @@ def test_receitas_e_despesas(cliente):
                        json={"descricao": "Luz", "valor": 100, "recorrente": True}).json()["id"]
     cliente.patch(f"/api/lancamentos/despesas/{did}", json={"valor": 120})
     resumo = cliente.get("/api/painel").json()["resumo"]
-    assert resumo["receitas"] == 3000 and resumo["despesas_manuais"] == 120
+    # as despesas incluem o Dízimo automático (10% de 3.000 = 300)
+    assert resumo["receitas"] == 3000 and resumo["despesas_manuais"] == 120 + 300
     assert cliente.get("/api/lancamentos/outra").status_code == 400
 
 
@@ -193,7 +194,8 @@ def test_apagar_varios_despesas_nao_mexe_em_receitas(cliente):
     d2 = cliente.post("/api/lancamentos/despesas", json={"descricao": "Água", "valor": 20}).json()["id"]
     cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 100})
     cliente.post("/api/apagar-varios", json={"tabela": "despesas", "ids": [d1, d2]})
-    assert cliente.get("/api/lancamentos/despesas").json() == []
+    # sobra só o Dízimo automático (10% de 100), que volta sozinho quando as receitas existem
+    assert [(d["descricao"], d["valor"]) for d in cliente.get("/api/lancamentos/despesas").json()] == [("Dízimo", 10)]
     assert len(cliente.get("/api/lancamentos/receitas").json()) == 1
 
 
@@ -230,3 +232,46 @@ def test_dizimo_rejeita_valores_invalidos(cliente):
     assert cliente.put("/api/dizimo", json={"modo": "manual", "base": "receita", "percentual": 150}).status_code == 400
     assert cliente.put("/api/dizimo", json={"modo": "manual", "base": "valor", "valor": -5}).status_code == 400
     assert cliente.put("/api/dizimo", json={"modo": "sei-la"}).status_code == 400
+
+
+def _despesas(cliente):
+    return [(d["descricao"], d["valor"]) for d in cliente.get("/api/lancamentos/despesas").json()]
+
+
+def test_dizimo_vira_despesa_sozinho_e_acompanha_as_receitas(cliente):
+    assert _despesas(cliente) == []  # sem receita, sem dízimo
+    rid = cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 5200}).json()["id"]
+    assert _despesas(cliente) == [("Dízimo", 520)]
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Extra", "valor": 800})
+    assert _despesas(cliente) == [("Dízimo", 600)]
+    cliente.patch(f"/api/lancamentos/receitas/{rid}", json={"valor": 1000})
+    assert _despesas(cliente) == [("Dízimo", 180)]
+    cliente.delete(f"/api/lancamentos/receitas/{rid}")
+    assert _despesas(cliente) == [("Dízimo", 80)]
+    assert cliente.get("/api/painel").json()["resumo"]["despesas_manuais"] == 80
+
+
+def test_dizimo_manual_tambem_vira_despesa(cliente):
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
+    cliente.put("/api/dizimo", json={"modo": "manual", "base": "receita", "percentual": 12.5})
+    assert _despesas(cliente) == [("Dízimo", 125)]
+    cliente.put("/api/dizimo", json={"modo": "manual", "base": "valor", "valor": "333,33"})
+    assert _despesas(cliente) == [("Dízimo", 333.33)]
+    cliente.put("/api/dizimo", json={"modo": "automatico"})
+    assert _despesas(cliente) == [("Dízimo", 100)]
+
+
+def test_dizimo_aproveita_o_diz_lancado_a_mao_sem_contar_duas_vezes(cliente):
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "DIZ.", "valor": 50, "recorrente": True})
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "Dizer adeus", "valor": 7})  # não é dízimo
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 2000})
+    assert _despesas(cliente) == [("Dízimo", 200), ("Dizer adeus", 7)]
+    assert [d["recorrente"] for d in cliente.get("/api/lancamentos/despesas").json()][0] == 0  # a virada não copia
+
+
+def test_dizimo_nao_duplica_ao_listar_varias_vezes(cliente):
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
+    for _ in range(3):
+        cliente.get("/api/lancamentos/despesas")
+        cliente.get("/api/painel")
+    assert _despesas(cliente) == [("Dízimo", 100)]

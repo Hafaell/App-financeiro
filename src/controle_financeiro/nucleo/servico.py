@@ -2,6 +2,7 @@
 
 A interface e o servidor do Claude conversam só com esta classe.
 """
+import logging
 from datetime import date
 
 from controle_financeiro.config import PASTA
@@ -40,7 +41,7 @@ class Financas:
         self.dizimo = Dizimo(banco, self.meses)
         self.resumo = Resumo(banco, self.cartoes, self.meses, self.emprestimos)
         self.ferramentas = Ferramentas(banco, self.meses, self.resumo)
-        self.virada = Virada(banco, self.meses)
+        self.virada = Virada(banco, self.meses, self.dizimo)
         # Desktop: arquivos na pasta; versão web: tabela backups no Supabase
         self.copias = (CopiasNoBanco(banco, self.ferramentas) if copias_no_banco
                        else CopiasEmPasta(self.ferramentas, self.pasta_backups))
@@ -66,6 +67,15 @@ class Financas:
     def mes_ativo(self):
         return self.meses.ativo()
 
+    def _sinc_dizimo(self, *meses):
+        """Mantém a despesa "Dízimo" em dia nos meses indicados (vazio = mês atual). Se falhar, o
+        lançamento que estava sendo feito não pode ser perdido: o erro vai só para o registro."""
+        for m in dict.fromkeys(meses or (None,)):
+            try:
+                self.dizimo.sincronizar(m)
+            except Exception:
+                logging.getLogger(__name__).warning("Não consegui atualizar a despesa Dízimo", exc_info=True)
+
     def virar_mes(self):
         """Salva uma cópia de todos os dados e só então vira o mês. Se a cópia falhar,
         o mês não é virado. O resultado traz o caminho da cópia em "backup"."""
@@ -76,6 +86,7 @@ class Financas:
                              f"Motivo: {erro}") from erro
         resultado = self.virada.executar()
         resultado["backup"] = str(copia)
+        self._sinc_dizimo()  # o mês novo já nasce com o dízimo das receitas copiadas
         return resultado
 
     def previsao_proximo_mes(self, mes=None):
@@ -122,7 +133,8 @@ class Financas:
 
     def recolocar(self, tabela, linha):
         """Desfaz a exclusão de uma compra, receita ou despesa (grava de novo, com o mesmo id)."""
-        return self.ferramentas.recolocar(tabela, linha)
+        self.ferramentas.recolocar(tabela, linha)
+        self._sinc_dizimo(linha.get("mes"))
 
     def editar_compra(self, id_, **campos):
         return self.compras.editar(id_, **campos)
@@ -132,6 +144,8 @@ class Financas:
 
     # ----- receitas e despesas -----
     def listar_lancamentos(self, tabela, mes=None):
+        if tabela == "despesas":
+            self._sinc_dizimo(mes)
         return self.lancamentos.listar(tabela, mes)
 
     def obter_lancamento(self, tabela, id_):
@@ -139,13 +153,20 @@ class Financas:
 
     def adicionar_lancamento(self, tabela, descricao, valor, mes=None, recorrente=False,
                              categoria_id=None):
-        return self.lancamentos.adicionar(tabela, descricao, valor, mes, recorrente, categoria_id)
+        novo = self.lancamentos.adicionar(tabela, descricao, valor, mes, recorrente, categoria_id)
+        self._sinc_dizimo(mes)
+        return novo
 
     def editar_lancamento(self, tabela, id_, **campos):
-        return self.lancamentos.editar(tabela, id_, **campos)
+        resultado = self.lancamentos.editar(tabela, id_, **campos)
+        self._sinc_dizimo(resultado.get("mes"))
+        return resultado
 
     def apagar_lancamento(self, tabela, id_):
-        return self.lancamentos.apagar(tabela, id_)
+        antes = self.lancamentos.obter(tabela, id_)
+        apagou = self.lancamentos.apagar(tabela, id_)
+        self._sinc_dizimo(antes["mes"] if antes else None)
+        return apagou
 
     def apagar_varios(self, tabela, ids):
         """Apaga várias compras, receitas ou despesas de uma vez (numa transação só).
@@ -161,6 +182,7 @@ class Financas:
         if apagadas:
             with self.banco.transacao() as con:
                 con.execute(f"DELETE FROM {tabela} WHERE id IN ({marcas})", ids)
+            self._sinc_dizimo(*{a.get("mes") for a in apagadas})
         return apagadas
 
     # ----- empréstimos -----
@@ -295,8 +317,11 @@ class Financas:
         return self.dizimo.obter(mes)
 
     def definir_dizimo(self, modo, base="receita", percentual=None, valor=None, mes=None):
-        return self.dizimo.definir(modo, base, percentual, valor, mes)
+        self.dizimo.definir(modo, base, percentual, valor, mes)
+        self._sinc_dizimo(mes)
+        return self.dizimo.obter(mes)
 
     # ----- resumo -----
     def resumo_mes(self, mes=None):
+        self._sinc_dizimo(mes)
         return self.resumo.do_mes(mes)
