@@ -48,6 +48,14 @@ export interface Lancamento {
   data_lancamento: string | null
 }
 
+export interface ConfigDizimo {
+  modo: 'automatico' | 'manual'
+  base: 'receita' | 'valor'
+  percentual: number
+  valor: number
+  mes: string
+}
+
 export interface Resumo {
   mes: string
   cartoes: Record<string, { meu_cartao: number; com_emprestimos: number }>

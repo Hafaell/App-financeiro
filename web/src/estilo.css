@@ -394,3 +394,11 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscro
 
 /* Cards empilhados na mesma coluna (ex.: Dízimo abaixo das Despesas) */
 .colunas > div > .secao + .secao { margin-top: 16px; }
+
+/* Dízimo: escolha entre automático e manual */
+.dizimo-config { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 14px; }
+.dizimo-caixa, .dizimo-opcao { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+.dizimo-caixa input, .dizimo-opcao input[type='radio'] { width: 20px; height: 20px; accent-color: var(--primaria); margin: 0; }
+.dizimo-manual { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 30px; }
+.dizimo-numero { width: 120px; }
+.dizimo-numero:disabled { opacity: 0.5; }

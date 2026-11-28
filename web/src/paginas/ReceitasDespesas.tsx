@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
 import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
-import { get, q } from '../lib/api'
+import { get, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
-import type { Lancamento, Tabela } from '../lib/tipos'
+import type { ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
 
 export function ReceitasDespesas() {
   const { mes } = useEstado()
@@ -89,39 +89,114 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
   )
 }
 
-/** O dízimo é 10% de todas as receitas do mês. É só uma conta para ver quanto separar: não entra nos totais. */
-const PERCENTUAL_DIZIMO = 0.1
+/** Dízimo: automático (10% de todas as receitas) ou manual (outro percentual das receitas, ou um valor). */
+const PERCENTUAL_AUTOMATICO = 10
 
 /** Despesa que já é o dízimo lançado (a descrição começa com "DIZ", como "DIZ." ou "Dízimo"). */
 const ehDizimo = (descricao: string) => /^\s*d[ií]z/i.test(descricao)
 
+const arredondar = (v: number) => Math.round(v * 100) / 100
+
 function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lancamento[] }) {
+  const { mes, avisar } = useEstado()
+  const { dados: config, erro, tentarDeNovo } = useDados(() => get<ConfigDizimo>(`/api/dizimo${q({ mes })}`))
+  const [base, setBase] = useState<'receita' | 'valor'>('receita')
+  const [percentual, setPercentual] = useState('10')
+  const [valor, setValor] = useState('')
+  const [falha, setFalha] = useState<string | null>(null)
+  const [salvando, setSalvando] = useState(false)
+
+  useEffect(() => {
+    if (!config) return
+    setBase(config.base)
+    setPercentual(String(config.percentual).replace('.', ','))
+    setValor(config.valor ? String(config.valor).replace('.', ',') : '')
+  }, [config])
+
+  const salvar = async (corpo: Record<string, unknown>, mensagem?: string) => {
+    setSalvando(true)
+    setFalha(null)
+    try {
+      await put('/api/dizimo', { mes, ...corpo })
+      tentarDeNovo()
+      if (mensagem) avisar(mensagem)
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSalvando(false)
+    }
+  }
+
   const totalReceitas = receitas.reduce((s, x) => s + x.valor, 0)
-  const devido = Math.round(totalReceitas * PERCENTUAL_DIZIMO * 100) / 100
+  const automatico = !config || config.modo === 'automatico'
+  const porValor = !automatico && config?.base === 'valor'
+  const pct = automatico ? PERCENTUAL_AUTOMATICO : config?.percentual ?? PERCENTUAL_AUTOMATICO
+  const devido = porValor ? config?.valor ?? 0 : arredondar(totalReceitas * pct / 100)
   const lancado = despesas.filter((d) => ehDizimo(d.descricao)).reduce((s, x) => s + x.valor, 0)
-  const falta = Math.max(0, Math.round((devido - lancado) * 100) / 100)
+  const falta = Math.max(0, arredondar(devido - lancado))
+  const comoCalculou = porValor
+    ? 'Valor escolhido por você para este mês'
+    : `${String(pct).replace('.', ',')}% de ${brl(totalReceitas)} em receitas`
+
   return (
-    <Secao titulo="Dízimo" descricao="10% das receitas do mês. Fica separado e não entra nos totais acima.">
-      <ul className="linhas linhas-simples">
-        <li className="linha">
-          <span className="linha-principal">
-            <span className="linha-titulo">Dízimo do mês</span>
-            <span className="linha-meta"><span>10% de {brl(totalReceitas)} em receitas</span></span>
-          </span>
-          <Valor v={devido} />
-        </li>
-        <li className="linha">
-          <span className="linha-principal">
-            <span className="linha-titulo">Já lançado em despesas</span>
-            <span className="linha-meta"><span>Despesas cuja descrição começa com DIZ</span></span>
-          </span>
-          <Valor v={lancado} tom="positivo" />
-        </li>
-        <li className="linha">
-          <span className="linha-principal"><span className="linha-titulo">Falta separar</span></span>
-          <Valor v={falta} tom={falta > 0 ? 'aviso' : 'positivo'} />
-        </li>
-      </ul>
+    <Secao titulo="Dízimo"
+      descricao="Fica separado e não entra nos totais acima.">
+      {erro && !config ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
+        <>
+          <div className="dizimo-config">
+            <label className="dizimo-caixa">
+              <input type="checkbox" checked={automatico} disabled={salvando}
+                onChange={(e) => salvar(e.target.checked ? { modo: 'automatico' } : { modo: 'manual', base, percentual, valor })} />
+              <span>
+                <strong>Automático</strong>
+                <span className="suave pequeno"> (10% de todas as receitas do mês)</span>
+              </span>
+            </label>
+            {!automatico && (
+              <form className="dizimo-manual" onSubmit={(e) => {
+                e.preventDefault()
+                salvar({ modo: 'manual', base, percentual, valor }, 'Dízimo atualizado.')
+              }}>
+                <label className="dizimo-opcao">
+                  <input type="radio" name="dizimo-base" checked={base === 'receita'} onChange={() => setBase('receita')} />
+                  <span>Pegar de toda a receita</span>
+                  <input className="dizimo-numero" value={percentual} inputMode="decimal" aria-label="Percentual da receita"
+                    disabled={base !== 'receita'} onChange={(e) => setPercentual(e.target.value)} />
+                  <span>%</span>
+                </label>
+                <label className="dizimo-opcao">
+                  <input type="radio" name="dizimo-base" checked={base === 'valor'} onChange={() => setBase('valor')} />
+                  <span>Valor manual</span>
+                  <input className="dizimo-numero" value={valor} inputMode="decimal" placeholder="R$ 0,00" aria-label="Valor manual do dízimo"
+                    disabled={base !== 'valor'} onChange={(e) => setValor(e.target.value)} />
+                </label>
+                <button className="botao" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar dízimo'}</button>
+              </form>
+            )}
+            {falha && <p className="erro-form" role="alert">{falha}</p>}
+          </div>
+          <ul className="linhas linhas-simples">
+            <li className="linha">
+              <span className="linha-principal">
+                <span className="linha-titulo">Dízimo do mês</span>
+                <span className="linha-meta"><span>{comoCalculou}</span></span>
+              </span>
+              <Valor v={devido} />
+            </li>
+            <li className="linha">
+              <span className="linha-principal">
+                <span className="linha-titulo">Já lançado em despesas</span>
+                <span className="linha-meta"><span>Despesas cuja descrição começa com DIZ</span></span>
+              </span>
+              <Valor v={lancado} tom="positivo" />
+            </li>
+            <li className="linha">
+              <span className="linha-principal"><span className="linha-titulo">Falta separar</span></span>
+              <Valor v={falta} tom={falta > 0 ? 'aviso' : 'positivo'} />
+            </li>
+          </ul>
+        </>
+      )}
     </Secao>
   )
 }

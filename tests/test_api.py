@@ -206,3 +206,27 @@ def test_apagar_varios_ids_vazios_ou_inexistentes(cliente):
 def test_apagar_varios_tabela_invalida(cliente):
     resp = cliente.post("/api/apagar-varios", json={"tabela": "outra", "ids": [1]})
     assert resp.status_code in (400, 422)
+
+
+def test_dizimo_automatico_e_manual(cliente):
+    padrao = cliente.get("/api/dizimo").json()
+    assert padrao["modo"] == "automatico" and padrao["percentual"] == 10 and padrao["valor"] == 0
+
+    # manual sobre a receita, com outro percentual
+    r = cliente.put("/api/dizimo", json={"modo": "manual", "base": "receita", "percentual": "12,5"}).json()
+    assert (r["modo"], r["base"], r["percentual"]) == ("manual", "receita", 12.5)
+
+    # manual com valor fixo (guarda o percentual de antes)
+    r = cliente.put("/api/dizimo", json={"modo": "manual", "base": "valor", "valor": "350,50"}).json()
+    assert (r["modo"], r["base"], r["valor"], r["percentual"]) == ("manual", "valor", 350.5, 12.5)
+    assert cliente.get("/api/dizimo").json()["valor"] == 350.5
+
+    # voltar ao automático não apaga o que foi escolhido, só muda o modo
+    r = cliente.put("/api/dizimo", json={"modo": "automatico"}).json()
+    assert r["modo"] == "automatico" and r["valor"] == 350.5
+
+
+def test_dizimo_rejeita_valores_invalidos(cliente):
+    assert cliente.put("/api/dizimo", json={"modo": "manual", "base": "receita", "percentual": 150}).status_code == 400
+    assert cliente.put("/api/dizimo", json={"modo": "manual", "base": "valor", "valor": -5}).status_code == 400
+    assert cliente.put("/api/dizimo", json={"modo": "sei-la"}).status_code == 400

@@ -324,6 +324,24 @@ class Renda(BaseModel):
     mes: Optional[str] = None
 
 
+class ConfigDizimo(BaseModel):
+    modo: Literal["automatico", "manual"]
+    base: Literal["receita", "valor"] = "receita"
+    percentual: Optional[Valor] = None
+    valor: Optional[Valor] = None
+    mes: Optional[str] = None
+
+
+@app.get("/api/dizimo")
+def obter_dizimo(fin: Fin, mes: str = ""):
+    return fin.obter_dizimo(mes or None)
+
+
+@app.put("/api/dizimo")
+def definir_dizimo(fin: Fin, dados: ConfigDizimo):
+    return fin.definir_dizimo(dados.modo, dados.base, dados.percentual, dados.valor, dados.mes or None)
+
+
 def _gasto(fin, mes):
     """{categoria_id: valor} vira lista (o JSON não tem chave nula)."""
     return [{"categoria_id": k, "valor": v} for k, v in fin.gasto_por_categoria(mes).items()]

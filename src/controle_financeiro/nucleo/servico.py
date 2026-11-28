@@ -7,6 +7,7 @@ from datetime import date
 from controle_financeiro.config import PASTA
 from controle_financeiro.dados.banco import criar_banco
 from controle_financeiro.nucleo.caixinhas import Caixinhas
+from controle_financeiro.nucleo.dizimo import Dizimo
 from controle_financeiro.nucleo.copias import CopiasEmPasta, CopiasNoBanco
 from controle_financeiro.nucleo.ferramentas import Ferramentas
 from controle_financeiro.nucleo.importacao import ler_extrato, marcar_situacao
@@ -36,6 +37,7 @@ class Financas:
         self.planejamento = Planejamento(banco, self.meses, self.cartoes)
         self.categorias = Categorias(banco, self.meses)
         self.rendas = Rendas(banco, self.meses)
+        self.dizimo = Dizimo(banco, self.meses)
         self.resumo = Resumo(banco, self.cartoes, self.meses, self.emprestimos)
         self.ferramentas = Ferramentas(banco, self.meses, self.resumo)
         self.virada = Virada(banco, self.meses)
@@ -287,6 +289,13 @@ class Financas:
 
     def definir_renda(self, valor, mes=None):
         return self.rendas.definir(valor, mes)
+
+    # ----- dízimo -----
+    def obter_dizimo(self, mes=None):
+        return self.dizimo.obter(mes)
+
+    def definir_dizimo(self, modo, base="receita", percentual=None, valor=None, mes=None):
+        return self.dizimo.definir(modo, base, percentual, valor, mes)
 
     # ----- resumo -----
     def resumo_mes(self, mes=None):
