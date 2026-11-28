@@ -15,6 +15,9 @@ export function Emprestimos() {
   const { dados, erro, tentarDeNovo } = useDados(() => get<Divida[]>(`/api/emprestimos${q({ mes })}`))
   const [pessoa, setPessoa] = useState<string | null>(null)
   const [pagar, setPagar] = useState<string | null>(null)
+  // A pergunta de confirmação fica aqui (e não dentro da janela de detalhes): se aquela janela fecha,
+  // a pergunta não pode sumir junto.
+  const [perguntar, confirmacao] = useConfirmar()
 
   const soma = (k: keyof Omit<Divida, 'pessoa'>) => (dados ?? []).reduce((s, d) => s + d[k], 0)
 
@@ -52,28 +55,32 @@ export function Emprestimos() {
           </Secao>
         </>
       )}
-      <Detalhe pessoa={pessoa} fechar={() => setPessoa(null)} pagar={(p) => {
+      <Detalhe pessoa={pessoa} fechar={() => setPessoa(null)} perguntar={perguntar} pagar={(p) => {
         setPessoa(null)
         setPagar(p)
       }} />
       <Modal titulo="Registrar pagamento" aberto={pagar !== null} fechar={() => setPagar(null)}>
         <FormPagamento pessoaInicial={pagar ?? ''} fechar={() => setPagar(null)} />
       </Modal>
+      {confirmacao}
     </Pagina>
   )
 }
 
-function Detalhe({ pessoa, fechar, pagar }: { pessoa: string | null; fechar: () => void; pagar: (p: string) => void }) {
+type Perguntar = ReturnType<typeof useConfirmar>[0]
+
+function Detalhe({ pessoa, fechar, pagar, perguntar }: {
+  pessoa: string | null; fechar: () => void; pagar: (p: string) => void; perguntar: Perguntar
+}) {
   return (
     <Modal titulo={pessoa ? `Empréstimos de ${pessoa}` : ''} aberto={pessoa !== null} fechar={fechar} largo>
-      {pessoa && <ConteudoDetalhe pessoa={pessoa} pagar={pagar} />}
+      {pessoa && <ConteudoDetalhe pessoa={pessoa} pagar={pagar} perguntar={perguntar} />}
     </Modal>
   )
 }
 
-function ConteudoDetalhe({ pessoa, pagar }: { pessoa: string; pagar: (p: string) => void }) {
+function ConteudoDetalhe({ pessoa, pagar, perguntar }: { pessoa: string; pagar: (p: string) => void; perguntar: Perguntar }) {
   const { mes, inicio, atualizar, avisar } = useEstado()
-  const [perguntar, confirmacao] = useConfirmar()
   const [todos, setTodos] = useState<'mes' | 'todos'>('mes')
   const [editar, setEditar] = useState<Compra | null>(null)
   const [editarPagamento, setEditarPagamento] = useState<Pagamento | null>(null)
@@ -144,9 +151,9 @@ function ConteudoDetalhe({ pessoa, pagar }: { pessoa: string; pagar: (p: string)
             recarregar={pagamentos.tentarDeNovo}
             apagar={() => {
               const p = editarPagamento
-              setEditarPagamento(null)
               perguntar(`Apagar o pagamento de ${brl(p.valor)} de ${p.pessoa}? O valor volta a ficar em aberto.`, async () => {
                 await del(`/api/pagamentos/${p.id}`)
+                setEditarPagamento(null)
                 await atualizar()
                 pagamentos.tentarDeNovo()
                 avisar('Pagamento apagado.')
@@ -154,7 +161,6 @@ function ConteudoDetalhe({ pessoa, pagar }: { pessoa: string; pagar: (p: string)
             }} />
         )}
       </Modal>
-      {confirmacao}
     </>
   )
 }
