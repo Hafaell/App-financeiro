@@ -391,3 +391,6 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscro
   .relatorio { position: absolute; inset: 0; padding: 24px; }
   .nao-imprimir { display: none !important; }
 }
+
+/* Cards empilhados na mesma coluna (ex.: Dízimo abaixo das Despesas) */
+.colunas > div > .secao + .secao { margin-top: 16px; }

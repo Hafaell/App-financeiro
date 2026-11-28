@@ -39,6 +39,7 @@ export function ReceitasDespesas() {
             {(['despesas', 'receitas'] as Tabela[]).map((t) => (
               <div key={t} className={aba === t ? '' : 'so-pc'}>
                 <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
+                {t === 'despesas' && <Dizimo receitas={dados.receitas} despesas={dados.despesas} />}
               </div>
             ))}
           </div>
@@ -84,6 +85,43 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
           ))}
         </ul>
       )}
+    </Secao>
+  )
+}
+
+/** O dízimo é 10% de todas as receitas do mês. É só uma conta para ver quanto separar: não entra nos totais. */
+const PERCENTUAL_DIZIMO = 0.1
+
+/** Despesa que já é o dízimo lançado (a descrição começa com "DIZ", como "DIZ." ou "Dízimo"). */
+const ehDizimo = (descricao: string) => /^\s*d[ií]z/i.test(descricao)
+
+function Dizimo({ receitas, despesas }: { receitas: Lancamento[]; despesas: Lancamento[] }) {
+  const totalReceitas = receitas.reduce((s, x) => s + x.valor, 0)
+  const devido = Math.round(totalReceitas * PERCENTUAL_DIZIMO * 100) / 100
+  const lancado = despesas.filter((d) => ehDizimo(d.descricao)).reduce((s, x) => s + x.valor, 0)
+  const falta = Math.max(0, Math.round((devido - lancado) * 100) / 100)
+  return (
+    <Secao titulo="Dízimo" descricao="10% das receitas do mês. Fica separado e não entra nos totais acima.">
+      <ul className="linhas linhas-simples">
+        <li className="linha">
+          <span className="linha-principal">
+            <span className="linha-titulo">Dízimo do mês</span>
+            <span className="linha-meta"><span>10% de {brl(totalReceitas)} em receitas</span></span>
+          </span>
+          <Valor v={devido} />
+        </li>
+        <li className="linha">
+          <span className="linha-principal">
+            <span className="linha-titulo">Já lançado em despesas</span>
+            <span className="linha-meta"><span>Despesas cuja descrição começa com DIZ</span></span>
+          </span>
+          <Valor v={lancado} tom="positivo" />
+        </li>
+        <li className="linha">
+          <span className="linha-principal"><span className="linha-titulo">Falta separar</span></span>
+          <Valor v={falta} tom={falta > 0 ? 'aviso' : 'positivo'} />
+        </li>
+      </ul>
     </Secao>
   )
 }
