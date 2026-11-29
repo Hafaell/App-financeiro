@@ -335,6 +335,11 @@ class Financas:
         self.capital_giro.definir_meta(valor)
         return self.obter_capital_giro(mes)
 
+    def excluir_retirada_capital_giro(self, id_, mes=None):
+        """Apaga uma retirada lançada errada: tudo volta ao que era antes dela."""
+        self.capital_giro.excluir(id_)
+        return self.obter_capital_giro(mes)
+
     def pagar_capital_giro(self, id_, mes=None):
         """Repõe uma retirada: sai do histórico, volta à reserva e desconta do saldo do mês."""
         self.capital_giro.pagar(id_, mes)

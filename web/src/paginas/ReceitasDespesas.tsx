@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
-import { Abas, Barra, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
+import { Abas, Barra, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio, useConfirmar } from '../componentes/ui'
 import { get, post, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
@@ -197,6 +197,7 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
   const [meta, setMeta] = useState('')
   const [falha, setFalha] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [perguntar, confirmacao] = useConfirmar()
 
   useEffect(() => {
     if (dados) setMeta(dados.meta ? String(dados.meta).replace('.', ',') : '')
@@ -223,6 +224,7 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
 
   return (
     <>
+      {confirmacao}
       <Secao titulo="Capital de giro fixo"
         descricao="Reserva separada da sua conta, para quando você receber menos. Guardar desconta do saldo da conta; não aparece em receitas nem em despesas.">
         {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
@@ -301,6 +303,16 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
                         onClick={() => executar(() => post('/api/capital-giro/pagar', { id: m.id, mes }),
                           'Reposto: voltou para o capital de giro e saiu da conta.')}>
                         Pagar
+                      </button>
+                      <button type="button" className="botao" disabled={ocupado}
+                        onClick={() => perguntar(`Excluir a retirada de ${brl(m.valor)}? O valor volta para o capital de giro e o saldo da conta fica como era antes.`, async () => {
+                          await post('/api/capital-giro/excluir', { id: m.id, mes })
+                          tentarDeNovo()
+                          await atualizar()
+                          recarregar()
+                          avisar('Retirada excluída.')
+                        }, 'Excluir')}>
+                        Excluir
                       </button>
                     </li>
                   ))}

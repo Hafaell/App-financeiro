@@ -364,6 +364,11 @@ def definir_meta_capital_giro(fin: Fin, dados: MetaCapitalGiro):
     return fin.definir_meta_capital_giro(dados.valor, dados.mes or None)
 
 
+@app.post("/api/capital-giro/excluir")
+def excluir_retirada_capital_giro(fin: Fin, dados: PagamentoCapitalGiro):
+    return fin.excluir_retirada_capital_giro(dados.id, dados.mes or None)
+
+
 @app.post("/api/capital-giro/pagar")
 def pagar_capital_giro(fin: Fin, dados: PagamentoCapitalGiro):
     return fin.pagar_capital_giro(dados.id, dados.mes or None)
