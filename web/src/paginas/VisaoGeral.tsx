@@ -13,6 +13,7 @@ interface Painel {
   categorias: Categoria[]
   alertas: Alerta[]
   renda: number | null
+  capital_giro?: number
 }
 
 const SEM_CATEGORIA = '#A9B7B3'
@@ -90,6 +91,11 @@ function Conteudo({ p }: { p: Painel }) {
         <Metrica rotulo="Renda do mês" valor={r.renda ? brl(r.renda) : '—'}
           detalhe={r.cartao_percentual_renda != null ? `O cartão consome ${pct(r.cartao_percentual_renda)}` : 'Defina em Ferramentas'}
           tom={r.cartao_percentual_renda != null && r.cartao_percentual_renda > 50 ? 'negativo' : 'normal'} />
+      </FaixaNumeros>
+
+      <FaixaNumeros>
+        <Metrica rotulo="Capital de giro" valor={brl(p.capital_giro ?? 0)}
+          detalhe="Reserva fora da conta; não entra nas receitas nem nas despesas" tom="positivo" />
       </FaixaNumeros>
 
       <div className="colunas">

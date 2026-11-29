@@ -136,7 +136,7 @@ def painel(fin: Fin, mes: str = ""):
     m = fin.meses.interpretar(mes)
     return {"mes": m, "resumo": fin.resumo_mes(m), "gasto": _gasto(fin, m),
             "categorias": fin.listar_categorias(), "alertas": fin.alertas_faturas(date.today()),
-            "renda": fin.obter_renda(m)}
+            "renda": fin.obter_renda(m), "capital_giro": fin.obter_capital_giro()["saldo"]}
 
 
 # ----- meses e resumo -----
