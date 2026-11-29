@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
 import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
-import { get, put, q } from '../lib/api'
+import { get, post, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
-import type { ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
+import type { CapitalGiro as CapitalGiroDados, ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
 
 export function ReceitasDespesas() {
   const { mes } = useEstado()
@@ -40,6 +40,7 @@ export function ReceitasDespesas() {
               <div key={t} className={aba === t ? '' : 'so-pc'}>
                 <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
                 {t === 'despesas' && <Dizimo recarregar={tentarDeNovo} />}
+                {t === 'receitas' && <CapitalGiro recarregar={tentarDeNovo} />}
               </div>
             ))}
           </div>
@@ -181,6 +182,62 @@ function Dizimo({ recarregar }: { recarregar: () => void }) {
               <Valor v={config?.devido ?? 0} />
             </li>
           </ul>
+        </>
+      )}
+    </Secao>
+  )
+}
+
+/** Capital de giro: reserva separada da conta. Guardar não é receita nem despesa; só a retirada vira receita. */
+function CapitalGiro({ recarregar }: { recarregar: () => void }) {
+  const { mes, avisar, atualizar } = useEstado()
+  const { dados, erro, tentarDeNovo } = useDados(() => get<CapitalGiroDados>('/api/capital-giro'))
+  const [valor, setValor] = useState('')
+  const [falha, setFalha] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  const mover = async (acao: 'guardar' | 'retirar') => {
+    setOcupado(true)
+    setFalha(null)
+    try {
+      await post(`/api/capital-giro/${acao}`, { valor, mes })
+      setValor('')
+      tentarDeNovo()
+      if (acao === 'retirar') {
+        await atualizar()
+        recarregar()
+      }
+      avisar(acao === 'guardar' ? 'Guardado no capital de giro.' : 'Retirado: entrou nas receitas do mês.')
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Secao titulo="Capital de giro"
+      descricao="Reserva separada da sua conta. Guardar ou tirar o saldo não conta como receita nem despesa; só o que você retira entra nas receitas do mês.">
+      {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
+        <>
+          <ul className="linhas linhas-simples">
+            <li className="linha">
+              <span className="linha-principal">
+                <span className="linha-titulo">Guardado</span>
+                <span className="linha-meta"><span>Fora da conta bancária</span></span>
+              </span>
+              <Valor v={dados?.saldo ?? 0} />
+            </li>
+          </ul>
+          <form className="dizimo-manual capital-giro-form" onSubmit={(e) => e.preventDefault()}>
+            <input className="dizimo-numero" value={valor} inputMode="decimal" placeholder="R$ 0,00"
+              aria-label="Valor do capital de giro" onChange={(e) => setValor(e.target.value)} />
+            <span className="capital-giro-botoes">
+              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('guardar')}>Adicionar</button>
+              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('retirar')}>Retirar para a conta</button>
+            </span>
+            {falha && <p className="erro-form" role="alert">{falha}</p>}
+          </form>
         </>
       )}
     </Secao>

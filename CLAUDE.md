@@ -20,6 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Receitas / despesas:** lançamentos à parte dos cartões. Só compras e despesas têm categoria; receitas não.
 - **Categorias:** Alimentação, Assinaturas, Investimento, Lazer, Outros, Saúde, Transporte (editáveis; cada uma pode ter orçamento mensal). Não crie categoria sem o usuário pedir.
 - **Dízimo:** despesa chamada "Dízimo" que o sistema cria e mantém sozinha em cada mês aberto (`nucleo/dizimo.py`, chamada pela fachada `Financas`). Automático = 10% de todas as receitas do mês; manual = outro percentual das receitas ou um valor do mês. A escolha fica na tabela `meta` (chaves `dizimo_*`). Não é recorrente: a virada não a copia, a sincronização cria a do mês novo. Uma despesa lançada à mão como "DIZ." ou "Dízimo" é aproveitada, não duplicada.
+- **Capital de giro:** reserva separada da conta bancária (`nucleo/capital_giro.py`), guardada na tabela `meta` (chave `capital_giro`). Adicionar ou ajustar o saldo não é receita nem despesa; só a retirada gera uma receita "Capital de giro" no mês, porque o dinheiro volta para a conta.
 - **Pagamento:** valor que uma pessoa devolveu; abate o "em aberto" dela.
 - **Mês aberto (sessão):** só meses abertos recebem lançamentos. Mês vazio nas ferramentas = mês atual (o mais recente aberto).
 - **Virada de mês:** abre o mês seguinte copiando o atual (recorrentes ficam, parcelas x<y avançam, x=y e à vista saem, receitas são copiadas, caixinhas não mudam).

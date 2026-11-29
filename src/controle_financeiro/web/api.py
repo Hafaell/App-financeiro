@@ -342,6 +342,27 @@ def definir_dizimo(fin: Fin, dados: ConfigDizimo):
     return fin.definir_dizimo(dados.modo, dados.base, dados.percentual, dados.valor, dados.mes or None)
 
 
+class MovimentoCapitalGiro(BaseModel):
+    valor: Valor
+    mes: Optional[str] = None
+    descricao: str = ""
+
+
+@app.get("/api/capital-giro")
+def obter_capital_giro(fin: Fin):
+    return fin.obter_capital_giro()
+
+
+@app.post("/api/capital-giro/guardar")
+def guardar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
+    return fin.guardar_capital_giro(dados.valor)
+
+
+@app.post("/api/capital-giro/retirar")
+def retirar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
+    return fin.retirar_capital_giro(dados.valor, dados.mes or None, dados.descricao)
+
+
 def _gasto(fin, mes):
     """{categoria_id: valor} vira lista (o JSON não tem chave nula)."""
     return [{"categoria_id": k, "valor": v} for k, v in fin.gasto_por_categoria(mes).items()]

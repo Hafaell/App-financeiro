@@ -275,3 +275,25 @@ def test_dizimo_nao_duplica_ao_listar_varias_vezes(cliente):
         cliente.get("/api/lancamentos/despesas")
         cliente.get("/api/painel")
     assert _despesas(cliente) == [("Dízimo", 100)]
+
+
+def test_capital_giro_fica_separado_e_so_a_retirada_vira_receita(cliente):
+    assert cliente.get("/api/capital-giro").json() == {"saldo": 0}
+    assert cliente.post("/api/capital-giro/guardar", json={"valor": 1500}).json() == {"saldo": 1500}
+    assert cliente.post("/api/capital-giro/guardar", json={"valor": "250,50"}).json() == {"saldo": 1750.5}
+    # guardar não cria receita nem despesa
+    assert cliente.get("/api/lancamentos/receitas").json() == []
+    assert _despesas(cliente) == []
+    resp = cliente.post("/api/capital-giro/retirar", json={"valor": 500, "descricao": "aluguel"})
+    assert resp.json() == {"saldo": 1250.5}
+    receitas = [(r["descricao"], r["valor"]) for r in cliente.get("/api/lancamentos/receitas").json()]
+    assert receitas == [("Capital de giro - aluguel", 500)]
+
+
+def test_capital_giro_nao_deixa_retirar_mais_que_o_saldo_nem_valor_zero(cliente):
+    cliente.post("/api/capital-giro/guardar", json={"valor": 100})
+    assert cliente.post("/api/capital-giro/retirar", json={"valor": 100.01}).status_code == 400
+    assert cliente.post("/api/capital-giro/retirar", json={"valor": 0}).status_code == 400
+    assert cliente.post("/api/capital-giro/guardar", json={"valor": 0}).status_code == 400
+    assert cliente.get("/api/capital-giro").json() == {"saldo": 100}
+    assert cliente.get("/api/lancamentos/receitas").json() == []

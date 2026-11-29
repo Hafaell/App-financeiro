@@ -8,6 +8,7 @@ from datetime import date
 from controle_financeiro.config import PASTA
 from controle_financeiro.dados.banco import criar_banco
 from controle_financeiro.nucleo.caixinhas import Caixinhas
+from controle_financeiro.nucleo.capital_giro import NOME_RECEITA as RECEITA_CAPITAL_GIRO, CapitalGiro
 from controle_financeiro.nucleo.dizimo import Dizimo
 from controle_financeiro.nucleo.copias import CopiasEmPasta, CopiasNoBanco
 from controle_financeiro.nucleo.ferramentas import Ferramentas
@@ -39,6 +40,7 @@ class Financas:
         self.categorias = Categorias(banco, self.meses)
         self.rendas = Rendas(banco, self.meses)
         self.dizimo = Dizimo(banco, self.meses)
+        self.capital_giro = CapitalGiro(banco)
         self.resumo = Resumo(banco, self.cartoes, self.meses, self.emprestimos)
         self.ferramentas = Ferramentas(banco, self.meses, self.resumo)
         self.virada = Virada(banco, self.meses, self.dizimo)
@@ -320,6 +322,21 @@ class Financas:
         self.dizimo.definir(modo, base, percentual, valor, mes)
         self._sinc_dizimo(mes)
         return self.dizimo.obter(mes)
+
+    # ----- capital de giro -----
+    def obter_capital_giro(self):
+        return {"saldo": self.capital_giro.saldo()}
+
+    def guardar_capital_giro(self, valor):
+        return {"saldo": self.capital_giro.guardar(valor)}
+
+    def retirar_capital_giro(self, valor, mes=None, descricao=""):
+        """Tira do capital de giro e lança a mesma quantia como receita do mês (o dinheiro volta à conta)."""
+        quanto = self.capital_giro.conferir_retirada(valor)
+        nota = str(descricao or "").strip()
+        self.adicionar_lancamento("receitas", f"{RECEITA_CAPITAL_GIRO} - {nota}" if nota else RECEITA_CAPITAL_GIRO,
+                                  quanto, mes)
+        return {"saldo": self.capital_giro.baixar(quanto)}
 
     # ----- resumo -----
     def resumo_mes(self, mes=None):

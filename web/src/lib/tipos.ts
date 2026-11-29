@@ -58,6 +58,10 @@ export interface ConfigDizimo {
   devido: number
 }
 
+export interface CapitalGiro {
+  saldo: number
+}
+
 export interface Resumo {
   mes: string
   cartoes: Record<string, { meu_cartao: number; com_emprestimos: number }>
