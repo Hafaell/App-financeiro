@@ -338,3 +338,11 @@ def test_capital_giro_meta_fixa_e_pagar_a_retirada(cliente):
     # não dá para pagar duas vezes
     assert cliente.post("/api/capital-giro/pagar", json={"id": retirada["id"]}).status_code == 400
     assert cliente.put("/api/capital-giro/meta", json={"valor": -5}).status_code == 400
+
+
+def test_painel_avisa_quando_ha_capital_de_giro_a_repor(cliente):
+    assert cliente.get("/api/painel").json()["capital_giro_a_repor"] == 0
+    cliente.post("/api/capital-giro/guardar", json={"valor": 500})
+    cliente.post("/api/capital-giro/retirar", json={"valor": 120})
+    painel = cliente.get("/api/painel").json()
+    assert painel["capital_giro_a_repor"] == 120 and painel["capital_giro"] == 380

@@ -14,6 +14,7 @@ interface Painel {
   alertas: Alerta[]
   renda: number | null
   capital_giro?: number
+  capital_giro_a_repor?: number
 }
 
 const SEM_CATEGORIA = '#A9B7B3'
@@ -57,6 +58,12 @@ function Conteudo({ p }: { p: Painel }) {
               Fatura do {a.cartao} {a.tipo} {a.faltam === 0 ? 'hoje' : a.faltam === 1 ? 'amanhã' : `em ${a.faltam} dias`} ({a.data})
             </p>
           ))}
+        </div>
+      )}
+
+      {(p.capital_giro_a_repor ?? 0) > 0 && (
+        <div className="alerta" role="note">
+          <p>Você tem {brl(p.capital_giro_a_repor ?? 0)} do capital de giro para repor. Pague em Receitas e despesas quando puder.</p>
         </div>
       )}
 

@@ -134,9 +134,11 @@ def inicio(fin: Fin):
 def painel(fin: Fin, mes: str = ""):
     """Tudo da Visão geral numa requisição: resumo, gasto por categoria, orçamento e alertas."""
     m = fin.meses.interpretar(mes)
+    capital = fin.obter_capital_giro(m)
     return {"mes": m, "resumo": fin.resumo_mes(m), "gasto": _gasto(fin, m),
             "categorias": fin.listar_categorias(), "alertas": fin.alertas_faturas(date.today()),
-            "renda": fin.obter_renda(m), "capital_giro": fin.obter_capital_giro(m)["saldo"]}
+            "renda": fin.obter_renda(m), "capital_giro": capital["saldo"],
+            "capital_giro_a_repor": capital["a_repor"]}
 
 
 # ----- meses e resumo -----
