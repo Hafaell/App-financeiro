@@ -74,6 +74,9 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | DELETE | `/api/categorias/{id}` | `apagar_categoria(id)` |
 | GET | `/api/dizimo` | `obter_dizimo(mes)`: modo (automático ou manual), base (receita ou valor), percentual e valor do mês |
 | PUT | `/api/dizimo` | `definir_dizimo(modo, base, percentual, valor, mes)`; guardado na tabela `meta`, sem script novo no Supabase. Também cria e atualiza a despesa "Dízimo" do mês |
+| GET | `/api/capital-giro` | `obter_capital_giro()`: saldo da reserva (tabela `meta`, sem script novo) |
+| POST | `/api/capital-giro/guardar` | `guardar_capital_giro(valor)`: soma ao saldo, sem criar receita ou despesa |
+| POST | `/api/capital-giro/retirar` | `retirar_capital_giro(valor, mes, descricao)`: baixa do saldo e lança uma receita "Capital de giro" no mês |
 | GET | `/api/renda?mes=` | `obter_renda(mes)` |
 | PUT | `/api/renda` | `definir_renda(valor, mes)` |
 
