@@ -77,6 +77,8 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | GET | `/api/capital-giro` | `obter_capital_giro(mes)`: saldo da reserva, histórico de movimentos e o efeito no saldo do mês (tabela `meta`, sem script novo) |
 | POST | `/api/capital-giro/guardar` | `guardar_capital_giro(valor, mes)`: tira da conta e põe na reserva (o saldo do mês desce); não cria receita nem despesa |
 | POST | `/api/capital-giro/retirar` | `retirar_capital_giro(valor, mes)`: tira da reserva e põe na conta (o saldo do mês sobe); não cria receita nem despesa |
+| PUT | `/api/capital-giro/meta` | `definir_meta_capital_giro(valor)`: capital de giro fixo que se quer ter guardado |
+| POST | `/api/capital-giro/pagar` | `pagar_capital_giro(id, mes)`: repõe uma retirada (sai da lista, volta à reserva e desconta do saldo do mês) |
 | GET | `/api/renda?mes=` | `obter_renda(mes)` |
 | PUT | `/api/renda` | `definir_renda(valor, mes)` |
 

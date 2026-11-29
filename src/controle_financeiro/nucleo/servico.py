@@ -326,8 +326,19 @@ class Financas:
     # ----- capital de giro -----
     def obter_capital_giro(self, mes=None):
         m = self.meses.interpretar(mes)
-        return {"saldo": self.capital_giro.saldo(), "movimentos": self.capital_giro.movimentos(),
+        saldo, meta = self.capital_giro.saldo(), self.capital_giro.meta()
+        return {"saldo": saldo, "meta": meta, "falta": round(max(meta - saldo, 0), 2),
+                "a_repor": self.capital_giro.a_repor(), "movimentos": self.capital_giro.movimentos(),
                 "efeito_no_mes": self.capital_giro.efeito_no_mes(m), "mes": m}
+
+    def definir_meta_capital_giro(self, valor, mes=None):
+        self.capital_giro.definir_meta(valor)
+        return self.obter_capital_giro(mes)
+
+    def pagar_capital_giro(self, id_, mes=None):
+        """Repõe uma retirada: sai do histórico, volta à reserva e desconta do saldo do mês."""
+        self.capital_giro.pagar(id_, mes)
+        return self.obter_capital_giro(mes)
 
     def guardar_capital_giro(self, valor, mes=None):
         """Tira da conta e põe na reserva (o saldo do mês desce). Não vira receita nem despesa."""

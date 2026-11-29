@@ -403,5 +403,6 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscro
 .dizimo-numero { width: 120px; }
 .dizimo-numero:disabled { opacity: 0.5; }
 .capital-giro-form { padding-left: 0; padding-top: 10px; }
+.capital-giro-progresso { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 12px; }
 .capital-giro-historico { margin: 18px 0 6px; font-size: 0.95rem; }
 .capital-giro-botoes { display: flex; flex-wrap: wrap; gap: 8px; }

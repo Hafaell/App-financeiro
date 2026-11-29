@@ -59,6 +59,7 @@ export interface ConfigDizimo {
 }
 
 export interface MovimentoCapitalGiro {
+  id: string
   mes: string
   data: string
   tipo: 'retirada' | 'guardado'
@@ -67,6 +68,9 @@ export interface MovimentoCapitalGiro {
 
 export interface CapitalGiro {
   saldo: number
+  meta: number
+  falta: number
+  a_repor: number
   movimentos: MovimentoCapitalGiro[]
   efeito_no_mes: number
   mes: string

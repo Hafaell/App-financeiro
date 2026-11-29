@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
-import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
+import { Abas, Barra, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
 import { get, post, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
@@ -193,8 +193,29 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
   const { mes, avisar, atualizar } = useEstado()
   const { dados, erro, tentarDeNovo } = useDados(() => get<CapitalGiroDados>(`/api/capital-giro${q({ mes })}`))
   const [valor, setValor] = useState('')
+  const [meta, setMeta] = useState('')
   const [falha, setFalha] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+
+  useEffect(() => {
+    if (dados) setMeta(dados.meta ? String(dados.meta).replace('.', ',') : '')
+  }, [dados])
+
+  const executar = async (acao: () => Promise<unknown>, mensagem: string) => {
+    setOcupado(true)
+    setFalha(null)
+    try {
+      await acao()
+      tentarDeNovo()
+      await atualizar()
+      recarregar()
+      avisar(mensagem)
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
 
   const mover = async (acao: 'guardar' | 'retirar') => {
     setOcupado(true)
@@ -218,6 +239,25 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
       descricao="Reserva separada da sua conta. Não aparece em receitas nem em despesas: retirar soma ao saldo da conta e guardar de volta desconta dele.">
       {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
         <>
+          <form className="dizimo-manual capital-giro-form" onSubmit={(e) => {
+            e.preventDefault()
+            executar(() => put('/api/capital-giro/meta', { valor: meta || '0', mes }), 'Meta do capital de giro salva.')
+          }}>
+            <label className="dizimo-opcao">
+              <span>Meu capital de giro fixo</span>
+              <input className="dizimo-numero" value={meta} inputMode="decimal" placeholder="R$ 0,00"
+                aria-label="Capital de giro fixo (meta)" onChange={(e) => setMeta(e.target.value)} />
+              <button className="botao" disabled={ocupado}>Salvar</button>
+            </label>
+          </form>
+          {dados && dados.meta > 0 && (
+            <div className="capital-giro-progresso">
+              <Barra valor={dados.saldo} total={dados.meta} />
+              <span className="suave pequeno">
+                {dados.falta > 0 ? `Faltam ${brl(dados.falta)} para chegar a ${brl(dados.meta)}` : `Meta de ${brl(dados.meta)} atingida`}
+              </span>
+            </div>
+          )}
           <ul className="linhas linhas-simples">
             <li className="linha">
               <span className="linha-principal">
@@ -237,6 +277,7 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
             {falha && <p className="erro-form" role="alert">{falha}</p>}
           </form>
           <h4 className="capital-giro-historico">Entradas e saídas</h4>
+          {dados && dados.a_repor > 0 && <p className="suave pequeno">A repor: {brl(dados.a_repor)}. Toque em Pagar quando devolver.</p>}
           {!dados || dados.movimentos.length === 0 ? <Vazio>Nada guardado ou retirado ainda.</Vazio> : (
             <ul className="linhas linhas-simples">
               {dados.movimentos.map((m, i) => (
@@ -248,6 +289,12 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
                   <span className={`num ${m.tipo === 'retirada' ? 'tom-positivo' : 'tom-negativo'}`}>
                     {m.tipo === 'retirada' ? '+' : '-'}{brl(m.valor)}
                   </span>
+                  {m.tipo === 'retirada' && (
+                    <button type="button" className="botao" disabled={ocupado}
+                      onClick={() => executar(() => post('/api/capital-giro/pagar', { id: m.id, mes }), 'Reposto: voltou para o capital de giro e saiu da conta.')}>
+                      Pagar
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
