@@ -58,11 +58,22 @@ export interface ConfigDizimo {
   devido: number
 }
 
+export interface MovimentoCapitalGiro {
+  mes: string
+  data: string
+  tipo: 'retirada' | 'guardado'
+  valor: number
+}
+
 export interface CapitalGiro {
   saldo: number
+  movimentos: MovimentoCapitalGiro[]
+  efeito_no_mes: number
+  mes: string
 }
 
 export interface Resumo {
+  capital_giro_no_mes?: number
   mes: string
   cartoes: Record<string, { meu_cartao: number; com_emprestimos: number }>
   meu_cartao_total: number

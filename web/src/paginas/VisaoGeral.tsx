@@ -95,7 +95,7 @@ function Conteudo({ p }: { p: Painel }) {
 
       <FaixaNumeros>
         <Metrica rotulo="Capital de giro" valor={brl(p.capital_giro ?? 0)}
-          detalhe="Reserva fora da conta; não entra nas receitas nem nas despesas" tom="positivo" />
+          detalhe={r.capital_giro_no_mes ? `Neste mês: ${r.capital_giro_no_mes > 0 ? "+" : "-"}${brl(Math.abs(r.capital_giro_no_mes))} no saldo` : "Reserva fora da conta e fora das receitas"} tom="positivo" />
       </FaixaNumeros>
 
       <div className="colunas">

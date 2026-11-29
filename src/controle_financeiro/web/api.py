@@ -136,7 +136,7 @@ def painel(fin: Fin, mes: str = ""):
     m = fin.meses.interpretar(mes)
     return {"mes": m, "resumo": fin.resumo_mes(m), "gasto": _gasto(fin, m),
             "categorias": fin.listar_categorias(), "alertas": fin.alertas_faturas(date.today()),
-            "renda": fin.obter_renda(m), "capital_giro": fin.obter_capital_giro()["saldo"]}
+            "renda": fin.obter_renda(m), "capital_giro": fin.obter_capital_giro(m)["saldo"]}
 
 
 # ----- meses e resumo -----
@@ -345,22 +345,21 @@ def definir_dizimo(fin: Fin, dados: ConfigDizimo):
 class MovimentoCapitalGiro(BaseModel):
     valor: Valor
     mes: Optional[str] = None
-    descricao: str = ""
 
 
 @app.get("/api/capital-giro")
-def obter_capital_giro(fin: Fin):
-    return fin.obter_capital_giro()
+def obter_capital_giro(fin: Fin, mes: str = ""):
+    return fin.obter_capital_giro(mes or None)
 
 
 @app.post("/api/capital-giro/guardar")
 def guardar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
-    return fin.guardar_capital_giro(dados.valor)
+    return fin.guardar_capital_giro(dados.valor, dados.mes or None)
 
 
 @app.post("/api/capital-giro/retirar")
 def retirar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
-    return fin.retirar_capital_giro(dados.valor, dados.mes or None, dados.descricao)
+    return fin.retirar_capital_giro(dados.valor, dados.mes or None)
 
 
 def _gasto(fin, mes):

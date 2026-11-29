@@ -191,7 +191,7 @@ function Dizimo({ recarregar }: { recarregar: () => void }) {
 /** Capital de giro: reserva separada da conta. Guardar não é receita nem despesa; só a retirada vira receita. */
 function CapitalGiro({ recarregar }: { recarregar: () => void }) {
   const { mes, avisar, atualizar } = useEstado()
-  const { dados, erro, tentarDeNovo } = useDados(() => get<CapitalGiroDados>('/api/capital-giro'))
+  const { dados, erro, tentarDeNovo } = useDados(() => get<CapitalGiroDados>(`/api/capital-giro${q({ mes })}`))
   const [valor, setValor] = useState('')
   const [falha, setFalha] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -203,11 +203,9 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
       await post(`/api/capital-giro/${acao}`, { valor, mes })
       setValor('')
       tentarDeNovo()
-      if (acao === 'retirar') {
-        await atualizar()
-        recarregar()
-      }
-      avisar(acao === 'guardar' ? 'Guardado no capital de giro.' : 'Retirado: entrou nas receitas do mês.')
+      await atualizar()
+      recarregar()
+      avisar(acao === 'guardar' ? 'Guardado: saiu do saldo da conta.' : 'Retirado: entrou no saldo da conta.')
     } catch (e) {
       setFalha(e instanceof Error ? e.message : String(e))
     } finally {
@@ -217,7 +215,7 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
 
   return (
     <Secao titulo="Capital de giro"
-      descricao="Reserva separada da sua conta. Guardar ou tirar o saldo não conta como receita nem despesa; só o que você retira entra nas receitas do mês.">
+      descricao="Reserva separada da sua conta. Não aparece em receitas nem em despesas: retirar soma ao saldo da conta e guardar de volta desconta dele.">
       {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
         <>
           <ul className="linhas linhas-simples">
@@ -233,11 +231,27 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
             <input className="dizimo-numero" value={valor} inputMode="decimal" placeholder="R$ 0,00"
               aria-label="Valor do capital de giro" onChange={(e) => setValor(e.target.value)} />
             <span className="capital-giro-botoes">
-              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('guardar')}>Adicionar</button>
-              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('retirar')}>Retirar para a conta</button>
+              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('guardar')}>Guardar (sai da conta)</button>
+              <button type="button" className="botao" disabled={ocupado || !valor} onClick={() => mover('retirar')}>Retirar (entra na conta)</button>
             </span>
             {falha && <p className="erro-form" role="alert">{falha}</p>}
           </form>
+          <h4 className="capital-giro-historico">Entradas e saídas</h4>
+          {!dados || dados.movimentos.length === 0 ? <Vazio>Nada guardado ou retirado ainda.</Vazio> : (
+            <ul className="linhas linhas-simples">
+              {dados.movimentos.map((m, i) => (
+                <li key={i} className="linha">
+                  <span className="linha-principal">
+                    <span className="linha-titulo">{m.tipo === 'retirada' ? 'Retirado para a conta' : 'Guardado de volta'}</span>
+                    <span className="linha-meta"><span>{data(m.data)}</span></span>
+                  </span>
+                  <span className={`num ${m.tipo === 'retirada' ? 'tom-positivo' : 'tom-negativo'}`}>
+                    {m.tipo === 'retirada' ? '+' : '-'}{brl(m.valor)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </Secao>
