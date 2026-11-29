@@ -7,7 +7,7 @@ import type { Previsao } from '../lib/tipos'
 interface Plano {
   mes: string
   previsao: Previsao
-  parcelas_futuras: { mes: string; nome: string; por_cartao: Record<string, number>; total: number }[]
+  parcelas_futuras: { mes: string; nome: string; por_cartao: Record<string, number>; despesas: number; dizimo: number; total: number }[]
   assinaturas: { itens: { item: string; origem: string; valor_mes: number }[]; total_mes: number; total_ano: number }
 }
 
@@ -32,14 +32,16 @@ export function Planejamento() {
             </FaixaNumeros>
           </Secao>
 
-          <Secao titulo="Parcelas dos próximos meses" descricao="Compras suas parceladas que ainda vão cair, por cartão">
-            {dados.parcelas_futuras.every((p) => p.total === 0) ? <Vazio>Nenhuma parcela futura.</Vazio> : (
+          <Secao titulo="Os próximos meses" descricao="Tudo o que vai cair: parcelas e assinaturas nos cartões, despesas recorrentes e dízimo. Sem empréstimos.">
+            {dados.parcelas_futuras.every((p) => p.total === 0) ? <Vazio>Nada previsto para os próximos meses.</Vazio> : (
               <div className="tabela-rolagem">
                 <table className="tabela">
                   <thead>
                     <tr>
                       <th>Mês</th>
                       {inicio.cartoes.map((c) => <th key={c.id} className="direita">{c.nome}</th>)}
+                      <th className="direita">Despesas</th>
+                      <th className="direita">Dízimo</th>
                       <th className="direita">Total</th>
                     </tr>
                   </thead>
@@ -48,6 +50,8 @@ export function Planejamento() {
                       <tr key={p.mes}>
                         <td>{p.nome}</td>
                         {inicio.cartoes.map((c) => <td key={c.id} className="direita num">{brl(p.por_cartao[c.nome] ?? 0)}</td>)}
+                        <td className="direita num">{brl(p.despesas)}</td>
+                        <td className="direita num">{brl(p.dizimo)}</td>
                         <td className="direita num forte">{brl(p.total)}</td>
                       </tr>
                     ))}

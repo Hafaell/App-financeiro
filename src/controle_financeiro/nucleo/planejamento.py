@@ -3,10 +3,11 @@ from controle_financeiro.nucleo.utilidades import nome_mes, proximo_mes
 
 
 class Planejamento:
-    def __init__(self, banco, meses, cartoes):
+    def __init__(self, banco, meses, cartoes, dizimo=None):
         self.banco = banco
         self.meses = meses
         self.cartoes = cartoes
+        self.dizimo = dizimo
 
     def assinaturas(self, mes=None) -> dict:
         """Itens recorrentes do mês (compras suas e despesas), com o total mensal e anual."""
@@ -26,23 +27,35 @@ class Planejamento:
         return {"itens": itens, "total_mes": total, "total_ano": round(total * 12, 2)}
 
     def parcelas_futuras(self, mes=None, quantos=6) -> list:
-        """Quanto vai cair em cada um dos próximos meses, por cartão.
-        Usa as compras suas do mês escolhido com parcelas (x/y): cada mês seguinte soma uma parcela."""
+        """Tudo o que vai cair em cada um dos próximos meses, sem empréstimos.
+        - por cartão: parcelas que ainda faltam (x/y) e compras suas recorrentes (assinaturas no cartão);
+        - despesas: despesas recorrentes do mês;
+        - dizimo: o dízimo previsto sobre as receitas que a virada copia.
+        Parte do mês escolhido: cada mês seguinte soma uma parcela."""
         m = self.meses.interpretar(mes)
         nomes_cartoes = [c["nome"] for c in self.cartoes.listar()]
         compras = self.banco.consultar(
-            "SELECT cartao, parcelas, valor_parcela FROM compras "
-            "WHERE mes = ? AND emprestimo = 0 AND recorrente = 0", (m,))
+            "SELECT cartao, parcelas, valor_parcela, recorrente FROM compras "
+            "WHERE mes = ? AND emprestimo = 0", (m,))
+        despesas = round(sum(d["valor"] for d in self.banco.consultar(
+            "SELECT valor FROM despesas WHERE mes = ? AND recorrente = 1", (m,))), 2)
+        receitas = self.banco.consultar(
+            "SELECT COALESCE(SUM(valor), 0) AS total FROM receitas WHERE mes = ?", (m,))[0]["total"]
         saida = []
         atual = m
         for k in range(1, quantos + 1):
             atual = proximo_mes(atual)
             por_cartao = {n: 0.0 for n in nomes_cartoes}
             for c in compras:
+                if c["recorrente"]:
+                    por_cartao[c["cartao"]] = por_cartao.get(c["cartao"], 0) + c["valor_parcela"]
+                    continue
                 x, y = (int(p) for p in c["parcelas"].split("/"))
                 if x + k <= y:
                     por_cartao[c["cartao"]] = por_cartao.get(c["cartao"], 0) + c["valor_parcela"]
             por_cartao = {n: round(v, 2) for n, v in por_cartao.items()}
+            dizimo = round(self.dizimo.prever(atual, receitas), 2) if self.dizimo else 0.0
             saida.append({"mes": atual, "nome": nome_mes(atual), "por_cartao": por_cartao,
-                          "total": round(sum(por_cartao.values()), 2)})
+                          "despesas": despesas, "dizimo": dizimo,
+                          "total": round(sum(por_cartao.values()) + despesas + dizimo, 2)})
         return saida

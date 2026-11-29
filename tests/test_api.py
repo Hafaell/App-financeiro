@@ -297,3 +297,17 @@ def test_capital_giro_nao_deixa_retirar_mais_que_o_saldo_nem_valor_zero(cliente)
     assert cliente.post("/api/capital-giro/guardar", json={"valor": 0}).status_code == 400
     assert cliente.get("/api/capital-giro").json() == {"saldo": 100}
     assert cliente.get("/api/lancamentos/receitas").json() == []
+
+
+def test_planejamento_mostra_tudo_que_cai_nos_proximos_meses(cliente):
+    cliente.post("/api/compras", json={"cartao": "Inter", "item": "Curso", "valor_parcela": 100, "parcelas": "1/2"})
+    cliente.post("/api/compras", json={"cartao": "Inter", "item": "Streaming", "valor_parcela": 30,
+                                       "parcelas": "1/1", "recorrente": True})
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "Aluguel", "valor": 800, "recorrente": True})
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "Mercado", "valor": 500})  # à vista: não volta
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 3000})
+    p1, p2 = cliente.get("/api/planejamento").json()["parcelas_futuras"][:2]
+    # mês 1: parcela 100 + assinatura 30 + aluguel 800 + dízimo 300
+    assert p1["por_cartao"]["Inter"] == 130 and p1["despesas"] == 800 and p1["dizimo"] == 300
+    assert p1["total"] == 1230
+    assert p2["por_cartao"]["Inter"] == 30 and p2["total"] == 1130  # acabou a parcela do curso
