@@ -7,7 +7,8 @@ import { useDados, useEstado } from '../lib/estado'
 import { brl, data, nomeMes, valorCampo } from '../lib/formato'
 import type { Caixinha, Movimento } from '../lib/tipos'
 
-type Acao = { tipo: 'nova' } | { tipo: 'editar' | 'guardar' | 'retirar' | 'historico'; c: Caixinha }
+type Tela = 'detalhe' | 'editar' | 'guardar' | 'retirar' | 'historico'
+type Acao = { tipo: 'nova' } | { tipo: Tela; id: number }
 
 /** O que você guarda, com meta opcional. As caixinhas não pertencem a nenhum mês. */
 export function Caixinhas() {
@@ -21,11 +22,16 @@ export function Caixinhas() {
     `Deseja realmente apagar a caixinha ${c.nome} de ${c.dono}, com ${brl(c.valor)}? O histórico também é apagado e não tem volta.`,
     async () => {
       await del(`/api/caixinhas/${c.id}`)
+      fechar()
       tentarDeNovo()
       await atualizar()
       avisar(`Caixinha ${c.nome} apagada.`)
     })
   const lista = dados?.caixinhas ?? []
+  // A caixinha aberta vem sempre da lista mais nova: depois de guardar ou editar, os valores já aparecem
+  const aberta = acao && acao.tipo !== 'nova' ? lista.find((c) => c.id === acao.id) : undefined
+  const ir = (tipo: Tela) => aberta && setAcao({ tipo, id: aberta.id })
+  const voltar = () => ir('detalhe')
   const total = lista.reduce((s, c) => s + c.valor, 0)
   const falta = lista.reduce((s, c) => s + (c.falta ?? 0), 0)
 
@@ -41,56 +47,92 @@ export function Caixinhas() {
           {lista.length === 0 ? <Vazio>Nenhuma caixinha ainda. Use "Nova caixinha".</Vazio> : (
             <ul className="caixinhas">
               {lista.map((c) => (
-                <li key={c.id} className="caixinha">
-                  <div className="cx-topo">
-                    <div>
-                      <span className="cx-dono">{c.dono}</span>
-                      <h3>{c.nome}</h3>
-                    </div>
-                    <strong className="num cx-valor">{brl(c.valor)}</strong>
-                  </div>
-                  {c.meta ? (
-                    <div className="cx-meta">
-                      <Barra valor={c.valor} total={c.meta} cor="var(--primaria)" />
-                      <span className="suave pequeno">
-                        {c.progresso}% de {brl(c.meta)}
-                        {c.data_alvo && ` até ${nomeMes(c.data_alvo)}`}
-                        {c.por_mes ? `, guardar ${brl(c.por_mes)} por mês` : ''}
+                <li key={c.id}>
+                  <button type="button" className="caixinha" onClick={() => setAcao({ tipo: 'detalhe', id: c.id })}>
+                    <span className="cx-topo">
+                      <span>
+                        <span className="cx-dono">{c.dono}</span>
+                        <span className="cx-nome">{c.nome}</span>
                       </span>
-                    </div>
-                  ) : <span className="suave pequeno">Sem meta</span>}
-                  <div className="cx-acoes">
-                    <button className="botao" onClick={() => setAcao({ tipo: 'guardar', c })}>Guardar</button>
-                    <button className="botao" onClick={() => setAcao({ tipo: 'retirar', c })} disabled={c.valor <= 0}>Retirar</button>
-                    {dados.tem_historico && (
-                      <button className="botao-link" onClick={() => setAcao({ tipo: 'historico', c })}>Histórico</button>
-                    )}
-                    <button className="botao-link" onClick={() => setAcao({ tipo: 'editar', c })}>Editar</button>
-                    <button className="botao-link tom-negativo" onClick={() => apagar(c)}>Apagar</button>
-                  </div>
+                      <strong className="num cx-valor">{brl(c.valor)}</strong>
+                    </span>
+                    <AndamentoMeta c={c} />
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </>
       )}
-      {confirmacao}
       <Modal titulo="Nova caixinha" aberto={acao?.tipo === 'nova'} fechar={fechar}><FormNova fechar={fechar} /></Modal>
-      {acao && acao.tipo !== 'nova' && (
+      {acao && acao.tipo !== 'nova' && aberta && (
         <>
-          <Modal titulo="Editar caixinha" aberto={acao.tipo === 'editar'} fechar={fechar}>
-            <FormEditar c={acao.c} fechar={fechar} />
+          <Modal titulo={aberta.nome} aberto={acao.tipo === 'detalhe'} fechar={fechar}>
+            <Detalhe c={aberta} temHistorico={dados?.tem_historico ?? false} ir={ir} apagar={() => apagar(aberta)} />
           </Modal>
-          <Modal titulo={`${acao.tipo === 'guardar' ? 'Guardar em' : 'Retirar de'} ${acao.c.nome}`}
-            aberto={acao.tipo === 'guardar' || acao.tipo === 'retirar'} fechar={fechar}>
-            <FormMovimento c={acao.c} retirar={acao.tipo === 'retirar'} fechar={fechar} />
+          <Modal titulo="Editar caixinha" aberto={acao.tipo === 'editar'} fechar={voltar}>
+            <FormEditar c={aberta} fechar={voltar} />
           </Modal>
-          <Modal titulo={`Histórico: ${acao.c.nome}`} aberto={acao.tipo === 'historico'} fechar={fechar}>
-            <Historico c={acao.c} />
+          <Modal titulo={`${acao.tipo === 'guardar' ? 'Guardar em' : 'Retirar de'} ${aberta.nome}`}
+            aberto={acao.tipo === 'guardar' || acao.tipo === 'retirar'} fechar={voltar}>
+            <FormMovimento c={aberta} retirar={acao.tipo === 'retirar'} fechar={voltar} />
+          </Modal>
+          <Modal titulo={`Histórico: ${aberta.nome}`} aberto={acao.tipo === 'historico'} fechar={voltar}>
+            <Historico c={aberta} />
           </Modal>
         </>
       )}
+      {confirmacao}
     </Pagina>
+  )
+}
+
+function AndamentoMeta({ c }: { c: Caixinha }) {
+  if (!c.meta) return <span className="suave pequeno">Sem meta</span>
+  return (
+    <span className="cx-meta">
+      <Barra valor={c.valor} total={c.meta} cor="var(--primaria)" />
+      <span className="suave pequeno">
+        {c.progresso}% de {brl(c.meta)}
+        {c.data_alvo && ` até ${nomeMes(c.data_alvo)}`}
+        {c.por_mes ? `, guardar ${brl(c.por_mes)} por mês` : ''}
+      </span>
+    </span>
+  )
+}
+
+/** Visão geral de uma caixinha: valor, meta, quanto é de cada pessoa e as ações. */
+function Detalhe({ c, temHistorico, ir, apagar }: {
+  c: Caixinha
+  temHistorico: boolean
+  ir: (tela: Tela) => void
+  apagar: () => void
+}) {
+  return (
+    <>
+      <div>
+        <span className="cx-dono">{c.dono}</span>
+        <p><strong className="num cx-valor">{brl(c.valor)}</strong></p>
+      </div>
+      <AndamentoMeta c={c} />
+      {c.pessoas.length > 0 && (
+        <ul className="linhas linhas-simples">
+          {c.pessoas.map((p) => (
+            <li key={p.pessoa} className="linha">
+              <span className="linha-principal"><span className="linha-titulo">{p.pessoa}</span></span>
+              <span className="num">{brl(p.total)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="cx-acoes">
+        <button className="botao primario" onClick={() => ir('guardar')}>Guardar</button>
+        <button className="botao" onClick={() => ir('retirar')} disabled={c.valor <= 0}>Retirar</button>
+        {temHistorico && <button className="botao-link" onClick={() => ir('historico')}>Histórico</button>}
+        <button className="botao-link" onClick={() => ir('editar')}>Editar</button>
+        <button className="botao-link tom-negativo" onClick={apagar}>Apagar</button>
+      </div>
+    </>
   )
 }
 
@@ -177,21 +219,6 @@ function Historico({ c }: { c: Caixinha }) {
   if (!dados) return <Carregando />
   if (dados.length === 0) return <Vazio>Nenhum movimento ainda.</Vazio>
   return (
-    <>
-    {c.pessoas.length > 0 && (
-      <>
-        <h3>Total por pessoa</h3>
-        <ul className="linhas linhas-simples">
-          {c.pessoas.map((p) => (
-            <li key={p.pessoa} className="linha">
-              <span className="linha-principal"><span className="linha-titulo">{p.pessoa}</span></span>
-              <span className="num">{brl(p.total)}</span>
-            </li>
-          ))}
-        </ul>
-        <h3>Movimentos</h3>
-      </>
-    )}
     <ul className="linhas linhas-simples">
       {dados.map((m) => (
         <li key={m.id} className="linha">
@@ -203,6 +230,5 @@ function Historico({ c }: { c: Caixinha }) {
         </li>
       ))}
     </ul>
-    </>
   )
 }
