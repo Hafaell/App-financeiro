@@ -486,6 +486,7 @@ class EdicaoCaixinha(BaseModel):
 class Movimento(BaseModel):
     valor: Valor
     descricao: str = ""
+    pessoa: str = ""
 
 
 @app.get("/api/caixinhas")
@@ -507,12 +508,12 @@ def atualizar_caixinha(fin: Fin, id_: int, dados: EdicaoCaixinha):
 
 @app.post("/api/caixinhas/{id_}/guardar")
 def guardar(fin: Fin, id_: int, dados: Movimento):
-    return fin.guardar_na_caixinha(id_, dados.valor, dados.descricao)
+    return fin.guardar_na_caixinha(id_, dados.valor, dados.descricao, dados.pessoa)
 
 
 @app.post("/api/caixinhas/{id_}/retirar")
 def retirar(fin: Fin, id_: int, dados: Movimento):
-    return fin.retirar_da_caixinha(id_, dados.valor, dados.descricao)
+    return fin.retirar_da_caixinha(id_, dados.valor, dados.descricao, dados.pessoa)
 
 
 @app.get("/api/caixinhas/{id_}/historico")

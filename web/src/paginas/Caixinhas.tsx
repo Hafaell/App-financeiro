@@ -134,15 +134,26 @@ function FormMovimento({ c, retirar, fechar }: { c: Caixinha; retirar: boolean; 
   const { atualizar, avisar } = useEstado()
   const [valor, setValor] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [pessoa, setPessoa] = useState('')
+  const nomes = c.pessoas.map((p) => p.pessoa).filter((p) => p !== 'Sem pessoa')
   return (
     <Formulario rotulo={retirar ? 'Retirar' : 'Guardar'} enviar={async () => {
-      const nova = await post<Caixinha>(`/api/caixinhas/${c.id}/${retirar ? 'retirar' : 'guardar'}`, { valor, descricao })
+      const nova = await post<Caixinha>(`/api/caixinhas/${c.id}/${retirar ? 'retirar' : 'guardar'}`, { valor, descricao, pessoa })
       await atualizar()
       fechar()
       avisar(`${c.nome} ficou com ${brl(nova.valor)}.`)
     }}>
       <p className="suave">Hoje: <strong className="num">{brl(c.valor)}</strong></p>
       <Campo rotulo="Valor">{(id) => <input id={id} value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" required placeholder="R$ 0,00" autoFocus />}</Campo>
+      <Campo rotulo={retirar ? 'De quem é o dinheiro' : 'Quem está guardando'}>{(id) => (
+        <>
+          <input id={id} value={pessoa} onChange={(e) => setPessoa(e.target.value)} list={`${id}-pessoas`} placeholder="Opcional. Ex.: Ainoa" />
+          <datalist id={`${id}-pessoas`}>{nomes.map((n) => <option key={n} value={n} />)}</datalist>
+        </>
+      )}</Campo>
+      {c.pessoas.length > 0 && (
+        <p className="suave pequeno">{c.pessoas.map((p) => `${p.pessoa}: ${brl(p.total)}`).join(' · ')}</p>
+      )}
       <Campo rotulo="Descrição">{(id) => <input id={id} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Opcional" />}</Campo>
     </Formulario>
   )
@@ -154,16 +165,32 @@ function Historico({ c }: { c: Caixinha }) {
   if (!dados) return <Carregando />
   if (dados.length === 0) return <Vazio>Nenhum movimento ainda.</Vazio>
   return (
+    <>
+    {c.pessoas.length > 0 && (
+      <>
+        <h3>Total por pessoa</h3>
+        <ul className="linhas linhas-simples">
+          {c.pessoas.map((p) => (
+            <li key={p.pessoa} className="linha">
+              <span className="linha-principal"><span className="linha-titulo">{p.pessoa}</span></span>
+              <span className="num">{brl(p.total)}</span>
+            </li>
+          ))}
+        </ul>
+        <h3>Movimentos</h3>
+      </>
+    )}
     <ul className="linhas linhas-simples">
       {dados.map((m) => (
         <li key={m.id} className="linha">
           <span className="linha-principal">
             <span className="linha-titulo">{m.descricao || (m.valor > 0 ? 'Guardado' : 'Retirada')}</span>
-            <span className="linha-meta">{data(m.data)}, ficou com {brl(m.saldo)}</span>
+            <span className="linha-meta">{m.pessoa ? `${m.pessoa}, ` : ''}{data(m.data)}, ficou com {brl(m.saldo)}</span>
           </span>
           <span className={`num ${m.valor > 0 ? 'tom-positivo' : 'tom-negativo'}`}>{m.valor > 0 ? '+' : ''}{brl(m.valor)}</span>
         </li>
       ))}
     </ul>
+    </>
   )
 }

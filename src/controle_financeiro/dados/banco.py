@@ -74,6 +74,8 @@ class BancoSqlite:
         for coluna, tipo in (("meta", "REAL"), ("data_alvo", "TEXT")):
             if coluna not in colunas("caixinhas"):
                 con.execute(f"ALTER TABLE caixinhas ADD COLUMN {coluna} {tipo}")
+        if "pessoa" not in colunas("movimentos_caixinha"):
+            con.execute("ALTER TABLE movimentos_caixinha ADD COLUMN pessoa TEXT")
         for coluna in ("dia_fechamento", "dia_vencimento"):
             if coluna not in colunas("cartoes"):
                 con.execute(f"ALTER TABLE cartoes ADD COLUMN {coluna} INTEGER")

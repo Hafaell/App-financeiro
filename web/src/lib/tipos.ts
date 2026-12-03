@@ -129,6 +129,7 @@ export interface Caixinha {
   falta: number | null
   meses_restantes: number | null
   por_mes: number | null
+  pessoas: { pessoa: string; total: number }[]
 }
 
 export interface Movimento {
@@ -137,6 +138,7 @@ export interface Movimento {
   valor: number
   saldo: number
   descricao: string
+  pessoa: string | null
 }
 
 export interface Previsao {

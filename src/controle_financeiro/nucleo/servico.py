@@ -274,11 +274,15 @@ class Financas:
     def definir_caixinha(self, dono, nome, valor):
         return self.caixinhas.definir(dono, nome, valor)
 
-    def guardar_na_caixinha(self, id_, valor, descricao=""):
-        return self.caixinhas.movimentar(id_, valor, descricao)
+    def guardar_na_caixinha(self, id_, valor, descricao="", pessoa=""):
+        return self.caixinhas.movimentar(id_, valor, descricao, pessoa=pessoa)
 
-    def retirar_da_caixinha(self, id_, valor, descricao=""):
-        return self.caixinhas.movimentar(id_, valor, descricao, retirar=True)
+    def retirar_da_caixinha(self, id_, valor, descricao="", pessoa=""):
+        return self.caixinhas.movimentar(id_, valor, descricao, retirar=True, pessoa=pessoa)
+
+    def totais_caixinha_por_pessoa(self, id_):
+        c = self.caixinhas.obter(id_)
+        return self.caixinhas.totais_por_pessoa(c) if c else []
 
     def historico_caixinha(self, id_):
         return self.caixinhas.historico(id_)

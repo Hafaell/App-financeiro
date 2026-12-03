@@ -6,6 +6,8 @@ from datetime import date
 from controle_financeiro.nucleo.utilidades import dinheiro, interpretar_mes_simples, meses_entre
 
 HISTORICO = "movimentos_caixinha"
+SEM_PESSOA = "Sem pessoa"
+SCRIPT_PESSOA = "09_pessoa_nas_caixinhas.sql"
 
 
 class Caixinhas:
@@ -24,12 +26,35 @@ class Caixinhas:
         """False enquanto o script 07 não foi rodado no Supabase."""
         return self.banco.disponivel(HISTORICO)
 
-    def _anotar(self, con, caixinha_id, valor, saldo, descricao):
+    def _anotar(self, con, caixinha_id, valor, saldo, descricao, pessoa=""):
         if self.tem_historico() and round(valor, 2) != 0:
-            con.execute(f"INSERT INTO {HISTORICO} (caixinha_id, data, valor, saldo, descricao) "
-                        "VALUES (?,?,?,?,?)",
-                        (int(caixinha_id), date.today().isoformat(), round(valor, 2), round(saldo, 2),
-                         str(descricao or "").strip()))
+            colunas = ["caixinha_id", "data", "valor", "saldo", "descricao"]
+            valores = [int(caixinha_id), date.today().isoformat(), round(valor, 2), round(saldo, 2),
+                       str(descricao or "").strip()]
+            if pessoa:  # só cita a coluna quando precisa: sem o script 09 o resto continua funcionando
+                colunas.append("pessoa")
+                valores.append(pessoa)
+            con.execute(f"INSERT INTO {HISTORICO} ({', '.join(colunas)}) "
+                        f"VALUES ({','.join('?' * len(colunas))})", valores)
+
+    def totais_por_pessoa(self, caixinha) -> list:
+        """Quanto cada pessoa tem na caixinha (guardado menos retirado), do maior para o menor.
+        O que está na caixinha sem nome vem por último, como "Sem pessoa". Vazio se ninguém foi informado."""
+        if not self.tem_historico():
+            return []
+        totais = {}
+        for m in self.banco.consultar(f"SELECT pessoa, valor FROM {HISTORICO} WHERE caixinha_id = ?",
+                                      (int(caixinha["id"]),)):
+            if m["pessoa"]:
+                totais[m["pessoa"]] = totais.get(m["pessoa"], 0) + m["valor"]
+        if not totais:
+            return []
+        saida = sorted(({"pessoa": p, "total": round(v, 2)} for p, v in totais.items()),
+                       key=lambda x: (-x["total"], x["pessoa"]))
+        resto = round(caixinha["valor"] - sum(totais.values()), 2)
+        if resto:
+            saida.append({"pessoa": SEM_PESSOA, "total": resto})
+        return saida
 
     def _por_nome(self, dono, nome):
         linhas = self.banco.consultar("SELECT * FROM caixinhas WHERE dono = ? AND nome = ?", (dono, nome))
@@ -55,9 +80,9 @@ class Caixinhas:
                                                      "Valor inicial"))
         return True
 
-    def movimentar(self, id_, valor, descricao="", retirar=False) -> dict:
+    def movimentar(self, id_, valor, descricao="", retirar=False, pessoa="") -> dict:
         """Guarda (ou retira, com retirar=True) um valor na caixinha e anota no histórico.
-        Devolve a caixinha como ficou."""
+        pessoa (opcional) diz quem guardou ou de quem é a retirada. Devolve a caixinha como ficou."""
         quanto = dinheiro(valor)
         if quanto <= 0:
             raise ValueError("Informe um valor maior que zero.")
@@ -67,12 +92,32 @@ class Caixinhas:
         if retirar and quanto > c["valor"] + 0.001:
             raise ValueError(f"A caixinha {c['nome']} só tem {c['valor']:.2f}".replace(".", ",")
                              + ": não dá para retirar mais que isso.")
+        quem = str(pessoa or "").strip()
+        if quem.lower() == SEM_PESSOA.lower():
+            quem = ""
+        if quem and not self.tem_historico():
+            raise ValueError("Para informar a pessoa, o histórico das caixinhas precisa estar ativo "
+                             "(script 07 no Supabase).")
+        totais = {t["pessoa"]: t["total"] for t in self.totais_por_pessoa(c)}
+        quem = next((p for p in totais if p.lower() == quem.lower()), quem)  # "ainoa" = "Ainoa"
+        if retirar and totais:
+            tem = totais.get(quem or SEM_PESSOA, 0)
+            if quanto > tem + 0.001:
+                if not quem:
+                    raise ValueError("Informe de quem é a retirada: não há tanto dinheiro sem pessoa.")
+                raise ValueError(f"{quem} só tem {tem:.2f}".replace(".", ",") + " nesta caixinha.")
         delta = -quanto if retirar else quanto
         saldo = round(c["valor"] + delta, 2)
         padrao = "Retirada" if retirar else "Guardado"
-        with self.banco.transacao() as con:
-            con.execute("UPDATE caixinhas SET valor = ? WHERE id = ?", (saldo, int(id_)))
-            self._anotar(con, id_, delta, saldo, descricao or padrao)
+        try:
+            with self.banco.transacao() as con:
+                con.execute("UPDATE caixinhas SET valor = ? WHERE id = ?", (saldo, int(id_)))
+                self._anotar(con, id_, delta, saldo, descricao or padrao, quem)
+        except Exception as erro:  # coluna ainda não criada no Supabase
+            if quem and "pessoa" in str(erro) and "does not exist" in str(erro):
+                raise ValueError(f"Para informar a pessoa, rode o script {SCRIPT_PESSOA} no Supabase. "
+                                 "Nada foi gravado.") from erro
+            raise
         return self.obter(id_)
 
     def historico(self, id_) -> list:
@@ -106,7 +151,8 @@ class Caixinhas:
         hoje = self.meses.ativo()
         saida = []
         for c in self.listar():
-            item = dict(c, progresso=None, falta=None, meses_restantes=None, por_mes=None)
+            item = dict(c, progresso=None, falta=None, meses_restantes=None, por_mes=None,
+                        pessoas=self.totais_por_pessoa(c))
             if c["meta"]:
                 item["progresso"] = min(round(c["valor"] / c["meta"] * 100, 1), 100.0)
                 item["falta"] = round(max(c["meta"] - c["valor"], 0), 2)

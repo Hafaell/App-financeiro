@@ -366,3 +366,19 @@ def test_planejamento_soma_despesa_parcelada_ate_a_ultima_parcela(cliente):
     cliente.post("/api/lancamentos/despesas", json={"descricao": "Uber", "valor": 14})
     meses = cliente.get("/api/planejamento").json()["parcelas_futuras"]
     assert [m["despesas"] for m in meses[:3]] == [397, 397, 0]
+
+
+def test_caixinha_soma_por_pessoa(cliente):
+    cliente.post("/api/caixinhas", json={"dono": "Eu", "nome": "Casal", "valor": 100})
+    cid = cliente.get("/api/caixinhas").json()["caixinhas"][0]["id"]
+    url = f"/api/caixinhas/{cid}"
+    cliente.post(f"{url}/guardar", json={"valor": 50, "pessoa": "Ainoa"})
+    cliente.post(f"{url}/guardar", json={"valor": 80, "pessoa": "Rafael"})
+    cliente.post(f"{url}/guardar", json={"valor": 20, "pessoa": "ainoa"})
+    assert cliente.post(f"{url}/retirar", json={"valor": 71, "pessoa": "Ainoa"}).status_code == 400
+    assert cliente.post(f"{url}/retirar", json={"valor": 101}).status_code == 400  # só há 100 sem pessoa
+    assert cliente.post(f"{url}/retirar", json={"valor": 30, "pessoa": "Rafael"}).json()["valor"] == 220
+    caixa = cliente.get("/api/caixinhas").json()["caixinhas"][0]
+    assert caixa["pessoas"] == [{"pessoa": "Ainoa", "total": 70}, {"pessoa": "Rafael", "total": 50},
+                                {"pessoa": "Sem pessoa", "total": 100}]
+    assert cliente.get(f"{url}/historico").json()[0]["pessoa"] == "Rafael"

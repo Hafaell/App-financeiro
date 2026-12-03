@@ -14,3 +14,4 @@ Rode na ordem da lista e, depois de rodar, mova a linha para "Aplicados".
 
 | Data | Script | Observação |
 |---|---|---|
+| 2026-12-03 | `09_pessoa_nas_caixinhas.sql` | Rodado no SQL Editor: "Success. No rows returned" |

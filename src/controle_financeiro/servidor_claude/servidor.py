@@ -312,23 +312,25 @@ def _caixinha(dono, nome):
 
 
 @mcp.tool()
-def guardar_na_caixinha(dono: str, nome: str, valor: str, descricao: str = "") -> dict:
+def guardar_na_caixinha(dono: str, nome: str, valor: str, descricao: str = "", pessoa: str = "") -> dict:
     """Guarda dinheiro numa caixinha que já existe: soma o valor e anota no histórico.
-    Ex.: dono 'Rafael', nome 'Viagem', valor 'R$ 200,00'. Só a pedido do usuário."""
+    Ex.: dono 'Rafael', nome 'Viagem', valor 'R$ 200,00'. pessoa = quem guardou (opcional).
+    Só a pedido do usuário."""
     c = _caixinha(dono, nome)
     if not c:
         return {"ok": False, "erro": f"Não achei a caixinha {nome} de {dono}. Veja listar_caixinhas."}
-    return {"ok": True, "caixinha": fin().guardar_na_caixinha(c["id"], valor, descricao)}
+    return {"ok": True, "caixinha": fin().guardar_na_caixinha(c["id"], valor, descricao, pessoa)}
 
 
 @mcp.tool()
-def retirar_da_caixinha(dono: str, nome: str, valor: str, descricao: str = "") -> dict:
+def retirar_da_caixinha(dono: str, nome: str, valor: str, descricao: str = "", pessoa: str = "") -> dict:
     """Retira dinheiro de uma caixinha: subtrai o valor e anota no histórico.
-    Não deixa retirar mais do que tem. Só a pedido do usuário."""
+    Não deixa retirar mais do que tem. pessoa = de quem é o dinheiro retirado (opcional).
+    Só a pedido do usuário."""
     c = _caixinha(dono, nome)
     if not c:
         return {"ok": False, "erro": f"Não achei a caixinha {nome} de {dono}. Veja listar_caixinhas."}
-    return {"ok": True, "caixinha": fin().retirar_da_caixinha(c["id"], valor, descricao)}
+    return {"ok": True, "caixinha": fin().retirar_da_caixinha(c["id"], valor, descricao, pessoa)}
 
 
 @mcp.tool()
@@ -341,7 +343,8 @@ def historico_caixinha(dono: str, nome: str) -> dict:
     if not fin().caixinhas_tem_historico():
         return {"ok": False, "erro": "O histórico ainda não está ativo: falta rodar o script "
                                      "07_historico_caixinhas.sql no Supabase."}
-    return {"ok": True, "caixinha": c, "movimentos": fin().historico_caixinha(c["id"])}
+    return {"ok": True, "caixinha": c, "por_pessoa": fin().totais_caixinha_por_pessoa(c["id"]),
+            "movimentos": fin().historico_caixinha(c["id"])}
 
 
 @mcp.tool()

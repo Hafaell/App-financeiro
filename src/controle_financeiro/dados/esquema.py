@@ -49,7 +49,8 @@ TABELAS = [
         data TEXT NOT NULL,
         valor {REAL} NOT NULL,
         saldo {REAL} NOT NULL,
-        descricao TEXT NOT NULL DEFAULT ''
+        descricao TEXT NOT NULL DEFAULT '',
+        pessoa TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS pagamentos (
         id {ID},

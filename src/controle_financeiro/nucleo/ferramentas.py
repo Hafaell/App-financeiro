@@ -155,6 +155,8 @@ class Ferramentas:
                 atuais = atuais_por_tabela[tabela]
                 # id primeiro, para a fila offline reconhecer que o comando já traz o id
                 colunas = sorted((c for c in linhas[0] if c in atuais), key=lambda c: c != "id")
+                if "pessoa" in colunas and tabela == "movimentos_caixinha" and not any(l.get("pessoa") for l in linhas):
+                    colunas.remove("pessoa")  # funciona mesmo sem o script 09 no Supabase
                 marcas = "(" + ",".join("?" * len(colunas)) + ")"
                 for i in range(0, len(linhas), LOTE):
                     parte = linhas[i:i + LOTE]
