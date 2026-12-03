@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import {
-  Barra, Campo, Carregando, ErroCarga, FaixaNumeros, Formulario, Metrica, Modal, Pagina, Vazio,
+  Barra, Campo, Carregando, ErroCarga, FaixaNumeros, Formulario, Metrica, Modal, Pagina, Vazio, useConfirmar,
 } from '../componentes/ui'
-import { get, post, put } from '../lib/api'
+import { del, get, post, put } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data, nomeMes, valorCampo } from '../lib/formato'
 import type { Caixinha, Movimento } from '../lib/tipos'
@@ -15,6 +15,16 @@ export function Caixinhas() {
     get<{ caixinhas: Caixinha[]; tem_historico: boolean }>('/api/caixinhas'))
   const [acao, setAcao] = useState<Acao | null>(null)
   const fechar = () => setAcao(null)
+  const { atualizar, avisar } = useEstado()
+  const [perguntar, confirmacao] = useConfirmar()
+  const apagar = (c: Caixinha) => perguntar(
+    `Deseja realmente apagar a caixinha ${c.nome} de ${c.dono}, com ${brl(c.valor)}? O histórico também é apagado e não tem volta.`,
+    async () => {
+      await del(`/api/caixinhas/${c.id}`)
+      tentarDeNovo()
+      await atualizar()
+      avisar(`Caixinha ${c.nome} apagada.`)
+    })
   const lista = dados?.caixinhas ?? []
   const total = lista.reduce((s, c) => s + c.valor, 0)
   const falta = lista.reduce((s, c) => s + (c.falta ?? 0), 0)
@@ -56,6 +66,7 @@ export function Caixinhas() {
                       <button className="botao-link" onClick={() => setAcao({ tipo: 'historico', c })}>Histórico</button>
                     )}
                     <button className="botao-link" onClick={() => setAcao({ tipo: 'editar', c })}>Editar</button>
+                    <button className="botao-link tom-negativo" onClick={() => apagar(c)}>Apagar</button>
                   </div>
                 </li>
               ))}
@@ -63,6 +74,7 @@ export function Caixinhas() {
           )}
         </>
       )}
+      {confirmacao}
       <Modal titulo="Nova caixinha" aberto={acao?.tipo === 'nova'} fechar={fechar}><FormNova fechar={fechar} /></Modal>
       {acao && acao.tipo !== 'nova' && (
         <>

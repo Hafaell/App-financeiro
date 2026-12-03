@@ -506,6 +506,11 @@ def atualizar_caixinha(fin: Fin, id_: int, dados: EdicaoCaixinha):
                                          dados.data_alvo)}
 
 
+@app.delete("/api/caixinhas/{id_}")
+def apagar_caixinha(fin: Fin, id_: int):
+    return {"ok": fin.apagar_caixinha(id_)}
+
+
 @app.post("/api/caixinhas/{id_}/guardar")
 def guardar(fin: Fin, id_: int, dados: Movimento):
     return fin.guardar_na_caixinha(id_, dados.valor, dados.descricao, dados.pessoa)

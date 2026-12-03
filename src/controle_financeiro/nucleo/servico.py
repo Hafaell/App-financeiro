@@ -213,6 +213,9 @@ class Financas:
     def listar_caixinhas(self):
         return self.caixinhas.listar()
 
+    def apagar_caixinha(self, id_):
+        return self.caixinhas.apagar(id_)
+
     def andamento_caixinhas(self):
         return self.caixinhas.andamento()
 

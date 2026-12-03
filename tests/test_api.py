@@ -382,3 +382,14 @@ def test_caixinha_soma_por_pessoa(cliente):
     assert caixa["pessoas"] == [{"pessoa": "Ainoa", "total": 70}, {"pessoa": "Rafael", "total": 50},
                                 {"pessoa": "Sem pessoa", "total": 100}]
     assert cliente.get(f"{url}/historico").json()[0]["pessoa"] == "Rafael"
+
+
+def test_apagar_caixinha_leva_o_historico(cliente):
+    cliente.post("/api/caixinhas", json={"dono": "Eu", "nome": "Fica", "valor": 10})
+    cliente.post("/api/caixinhas", json={"dono": "Eu", "nome": "Sai", "valor": 20})
+    ids = {c["nome"]: c["id"] for c in cliente.get("/api/caixinhas").json()["caixinhas"]}
+    assert cliente.delete(f"/api/caixinhas/{ids['Sai']}").json() == {"ok": True}
+    assert [c["nome"] for c in cliente.get("/api/caixinhas").json()["caixinhas"]] == ["Fica"]
+    assert cliente.get(f"/api/caixinhas/{ids['Sai']}/historico").json() == []
+    assert len(cliente.get(f"/api/caixinhas/{ids['Fica']}/historico").json()) == 1
+    assert cliente.delete(f"/api/caixinhas/{ids['Sai']}").status_code == 400

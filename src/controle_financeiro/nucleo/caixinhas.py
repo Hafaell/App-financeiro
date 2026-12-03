@@ -146,6 +146,17 @@ class Caixinhas:
             raise
         return True
 
+    def apagar(self, id_) -> bool:
+        """Apaga a caixinha e o histórico dela. Não tem volta."""
+        if not self.obter(id_):
+            raise ValueError("Caixinha não encontrada.")
+        com_historico = self.tem_historico()
+        with self.banco.transacao() as con:
+            if com_historico:
+                con.execute(f"DELETE FROM {HISTORICO} WHERE caixinha_id = ?", (int(id_),))
+            con.execute("DELETE FROM caixinhas WHERE id = ?", (int(id_),))
+        return True
+
     def andamento(self) -> list:
         """Para cada caixinha com meta: quanto falta e quanto guardar por mês até a data alvo."""
         hoje = self.meses.ativo()

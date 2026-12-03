@@ -101,6 +101,7 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | GET | `/api/caixinhas` | `andamento_caixinhas()` + `caixinhas_tem_historico()` |
 | POST | `/api/caixinhas` | `definir_caixinha(dono, nome, valor)` |
 | PUT | `/api/caixinhas/{id}` | `atualizar_caixinha(...)` |
+| DELETE | `/api/caixinhas/{id}` | `apagar_caixinha(id)`: apaga a caixinha e o histórico dela |
 | POST | `/api/caixinhas/{id}/guardar` | `guardar_na_caixinha(id, valor, descricao, pessoa)` |
 | POST | `/api/caixinhas/{id}/retirar` | `retirar_da_caixinha(id, valor, descricao, pessoa)` |
 | GET | `/api/caixinhas/{id}/historico` | `historico_caixinha(id)` |

@@ -137,6 +137,7 @@ main { padding: 24px 32px 48px; max-width: 1180px; margin: 0 auto; }
 .perigo-texto { color: var(--vermelho) !important; }
 .botao.largo { width: 100%; }
 .botao-link { background: none; border: none; color: var(--primaria); font-weight: 700; padding: 6px 4px; cursor: pointer; }
+.botao-link.tom-negativo { color: var(--vermelho); }
 .icone-botao { background: none; border: none; font-size: 1.6rem; line-height: 1; color: var(--texto-suave); cursor: pointer; padding: 0 4px; }
 
 /* ---------- números ---------- */
