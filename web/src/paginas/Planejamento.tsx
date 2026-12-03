@@ -32,7 +32,7 @@ export function Planejamento() {
             </FaixaNumeros>
           </Secao>
 
-          <Secao titulo="Os próximos meses" descricao="Tudo o que vai cair: parcelas e assinaturas nos cartões, despesas recorrentes e dízimo. Sem empréstimos.">
+          <Secao titulo="Os próximos meses" descricao="Tudo o que vai cair: parcelas e assinaturas nos cartões, despesas recorrentes e parceladas e dízimo. Sem empréstimos.">
             {dados.parcelas_futuras.every((p) => p.total === 0) ? <Vazio>Nada previsto para os próximos meses.</Vazio> : (
               <div className="tabela-rolagem">
                 <table className="tabela">

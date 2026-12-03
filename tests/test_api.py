@@ -359,3 +359,10 @@ def test_capital_giro_excluir_retirada_apaga_sem_devolver_a_reserva(cliente):
     assert r["saldo"] == 250 and r["a_repor"] == 0 and [m["tipo"] for m in r["movimentos"]] == ["guardado"]
     assert cliente.get("/api/painel").json()["resumo"]["saldo"] == antes
     assert cliente.post("/api/capital-giro/excluir", json={"id": retirada["id"]}).status_code == 400
+
+
+def test_planejamento_soma_despesa_parcelada_ate_a_ultima_parcela(cliente):
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "Celular (6/8)", "valor": 397})
+    cliente.post("/api/lancamentos/despesas", json={"descricao": "Uber", "valor": 14})
+    meses = cliente.get("/api/planejamento").json()["parcelas_futuras"]
+    assert [m["despesas"] for m in meses[:3]] == [397, 397, 0]

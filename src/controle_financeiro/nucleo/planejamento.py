@@ -1,5 +1,6 @@
 """Planejamento: assinaturas (itens recorrentes) e parcelas que ainda vão cair nos próximos meses."""
 from controle_financeiro.nucleo.utilidades import nome_mes, proximo_mes
+from controle_financeiro.nucleo.virada import descricao_seguinte
 
 
 class Planejamento:
@@ -29,7 +30,7 @@ class Planejamento:
     def parcelas_futuras(self, mes=None, quantos=6) -> list:
         """Tudo o que vai cair em cada um dos próximos meses, sem empréstimos.
         - por cartão: parcelas que ainda faltam (x/y) e compras suas recorrentes (assinaturas no cartão);
-        - despesas: despesas recorrentes do mês;
+        - despesas: despesas recorrentes e parceladas no nome, como "Celular (6/12)", até a última parcela;
         - dizimo: o dízimo previsto sobre as receitas que a virada copia.
         Parte do mês escolhido: cada mês seguinte soma uma parcela."""
         m = self.meses.interpretar(mes)
@@ -37,14 +38,18 @@ class Planejamento:
         compras = self.banco.consultar(
             "SELECT cartao, parcelas, valor_parcela, recorrente FROM compras "
             "WHERE mes = ? AND emprestimo = 0", (m,))
-        despesas = round(sum(d["valor"] for d in self.banco.consultar(
-            "SELECT valor FROM despesas WHERE mes = ? AND recorrente = 1", (m,))), 2)
+        # as que continuam no mês seguinte; a cada volta do laço passam pela regra da virada
+        despesas_vivas = [dict(d) for d in self.banco.consultar(
+            "SELECT descricao, valor, recorrente FROM despesas WHERE mes = ?", (m,))]
         receitas = self.banco.consultar(
             "SELECT COALESCE(SUM(valor), 0) AS total FROM receitas WHERE mes = ?", (m,))[0]["total"]
         saida = []
         atual = m
         for k in range(1, quantos + 1):
             atual = proximo_mes(atual)
+            seguintes = ((d, descricao_seguinte(d)) for d in despesas_vivas)
+            despesas_vivas = [{**d, "descricao": nova} for d, nova in seguintes if nova is not None]
+            despesas = round(sum(d["valor"] for d in despesas_vivas), 2)
             por_cartao = {n: 0.0 for n in nomes_cartoes}
             for c in compras:
                 if c["recorrente"]:
