@@ -305,7 +305,7 @@ function CapitalGiro({ recarregar }: { recarregar: () => void }) {
                         Pagar
                       </button>
                       <button type="button" className="botao" disabled={ocupado}
-                        onClick={() => perguntar(`Excluir a retirada de ${brl(m.valor)}? O valor volta para o capital de giro e o saldo da conta fica como era antes.`, async () => {
+                        onClick={() => perguntar(`Deseja realmente excluir a retirada de ${brl(m.valor)}? Ela será apagada de vez e o valor não volta para o guardado.`, async () => {
                           await post('/api/capital-giro/excluir', { id: m.id, mes })
                           tentarDeNovo()
                           await atualizar()

@@ -126,16 +126,13 @@ class CapitalGiro:
         return novo
 
     def excluir(self, id_) -> float:
-        """Apaga uma retirada lançada por engano: some da lista, o valor volta à reserva e o saldo da conta
-        do mês em que ela foi feita deixa de contá-la, como se nunca tivesse existido."""
+        """Apaga de vez uma retirada: some da lista e do saldo da conta do mês em que foi feita.
+        O valor NÃO volta para a reserva (para repor, use `pagar`). Devolve o saldo da reserva."""
         mes = str(id_).split(":", 1)[0]
         self.meses.exigir(mes)
         origem = f"{_PREFIXO}{id_}"
         linhas = self.banco.consultar("SELECT valor FROM meta WHERE chave = ?", (origem,))
         if not linhas or int(linhas[0]["valor"]) <= 0:
             raise ValueError("Retirada não encontrada (talvez já tenha sido reposta ou excluída).")
-        quanto = int(linhas[0]["valor"]) / 100
         self.banco.gravar("DELETE FROM meta WHERE chave = ?", (origem,))
-        novo = round(self.saldo() + quanto, 2)
-        self._gravar_saldo(novo)
-        return novo
+        return self.saldo()

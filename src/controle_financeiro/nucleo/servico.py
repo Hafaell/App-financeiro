@@ -336,7 +336,7 @@ class Financas:
         return self.obter_capital_giro(mes)
 
     def excluir_retirada_capital_giro(self, id_, mes=None):
-        """Apaga uma retirada lançada errada: tudo volta ao que era antes dela."""
+        """Apaga de vez uma retirada: o valor não volta para a reserva."""
         self.capital_giro.excluir(id_)
         return self.obter_capital_giro(mes)
 

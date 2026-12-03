@@ -348,7 +348,7 @@ def test_painel_avisa_quando_ha_capital_de_giro_a_repor(cliente):
     assert painel["capital_giro_a_repor"] == 120 and painel["capital_giro"] == 380
 
 
-def test_capital_giro_excluir_retirada_errada_volta_tudo_ao_normal(cliente):
+def test_capital_giro_excluir_retirada_apaga_sem_devolver_a_reserva(cliente):
     cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
     cliente.post("/api/capital-giro/guardar", json={"valor": 400})
     antes = cliente.get("/api/painel").json()["resumo"]["saldo"]
@@ -356,6 +356,6 @@ def test_capital_giro_excluir_retirada_errada_volta_tudo_ao_normal(cliente):
     assert r["saldo"] == 250 and r["a_repor"] == 150
     retirada = next(m for m in r["movimentos"] if m["tipo"] == "retirada")
     r = cliente.post("/api/capital-giro/excluir", json={"id": retirada["id"]}).json()
-    assert r["saldo"] == 400 and r["a_repor"] == 0 and [m["tipo"] for m in r["movimentos"]] == ["guardado"]
+    assert r["saldo"] == 250 and r["a_repor"] == 0 and [m["tipo"] for m in r["movimentos"]] == ["guardado"]
     assert cliente.get("/api/painel").json()["resumo"]["saldo"] == antes
     assert cliente.post("/api/capital-giro/excluir", json={"id": retirada["id"]}).status_code == 400
