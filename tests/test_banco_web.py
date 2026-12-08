@@ -73,6 +73,38 @@ def test_sem_conexao_ao_abrir_o_erro_aparece():
         Financas(BancoWeb(servidor, usuario_id="u4")).listar_cartoes()
 
 
+def test_mes_novo_do_calendario_nao_abre_sozinho_e_a_virada_leva_tudo(tmp_path, monkeypatch):
+    """Abrir o site em dezembro com novembro ainda aberto não pode criar dezembro vazio: ele
+    viraria o mês atual e a virada perderia recorrentes, parcelas e receitas. Só a virada abre mês."""
+    from controle_financeiro.dados import banco as modulo_banco
+    monkeypatch.setattr(modulo_banco, "mes_do_calendario", lambda: "2026-12")
+    servidor = ServidorFalso()  # conta que já tem novembro aberto
+    app = Financas(BancoWeb(servidor, usuario_id="u6"), pasta_backups=tmp_path)
+    app.lancar_compra("Inter", "Streaming", "39,90", recorrente=True)
+    app.lancar_compra("Inter", "Geladeira", "300,00", "2/10")
+    app.adicionar_lancamento("receitas", "Salário", "3000")
+    app.adicionar_lancamento("despesas", "Aluguel", "1200", recorrente=True)
+
+    app = Financas(BancoWeb(servidor, usuario_id="u6"), pasta_backups=tmp_path)  # abre de novo
+    assert app.sessoes() == ["2026-11"]
+
+    app.virar_mes()
+    assert app.mes_ativo() == "2026-12"
+    compras = {c["item"]: c["parcelas"] for c in app.listar_compras(mes="2026-12")}
+    assert compras == {"Streaming": "1/1", "Geladeira": "3/10"}
+    assert [r["descricao"] for r in app.listar_lancamentos("receitas", "2026-12")] == ["Salário"]
+    assert "Aluguel" in [d["descricao"] for d in app.listar_lancamentos("despesas", "2026-12")]
+
+
+def test_conta_nova_ganha_o_mes_do_calendario(monkeypatch):
+    from controle_financeiro.dados import banco as modulo_banco
+    monkeypatch.setattr(modulo_banco, "mes_do_calendario", lambda: "2026-12")
+    servidor = ServidorFalso()
+    servidor.con.execute("DELETE FROM sessoes")
+    servidor.con.commit()
+    assert Financas(BancoWeb(servidor, usuario_id="u7")).sessoes() == ["2026-12"]
+
+
 def test_versao_remota_nao_baixa_a_copia():
     servidor = ServidorFalso()
     banco = BancoWeb(servidor, usuario_id="u5")

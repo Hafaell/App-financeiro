@@ -178,9 +178,12 @@ class BancoPostgres:
     # ----- conexão -----
 
     def _preparar_nuvem(self):
-        """Primeiro acesso do usuário (cartões e categorias padrão) e mês atual aberto."""
+        """Primeiro acesso do usuário (cartões e categorias padrão) e, só em conta sem nenhum
+        mês, o mês do calendário. Conta com meses não ganha mês novo sozinha: ele nasceria vazio,
+        viraria o mês atual e a virada perderia recorrentes, parcelas e receitas."""
         self.cliente.preparar()
-        self.cliente.executar("INSERT INTO sessoes (mes) VALUES (%s) ON CONFLICT DO NOTHING",
+        self.cliente.executar("INSERT INTO sessoes (mes) SELECT %s WHERE NOT EXISTS "
+                              "(SELECT 1 FROM sessoes) ON CONFLICT DO NOTHING",
                               [mes_do_calendario()])
 
     def _cair_offline(self):
