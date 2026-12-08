@@ -93,14 +93,17 @@ function Meses({ perguntar }: { perguntar: Perguntar }) {
         {[...inicio.meses].reverse().map((m) => (
           <li key={m} className="linha">
             <span className="linha-principal"><span className="linha-titulo">{nomeMes(m)}</span></span>
-            {m === atual ? <span className="etiqueta">Atual</span> : (
+            {m === atual && <span className="etiqueta">Atual</span>}
+            {inicio.meses.length > 1 && (
               <button className="botao-link perigo-texto" onClick={() => perguntar(
-                `Apagar ${nomeMes(m)} com todas as compras, receitas, despesas e pagamentos dele? Não dá para desfazer.`,
+                m === atual
+                  ? `Você está prestes a apagar o seu mês atual (${nomeMes(m)}), com todas as compras, receitas, despesas e pagamentos dele. ${nomeMes(inicio.meses[inicio.meses.length - 2])} volta a ser o mês atual, do jeito que estava. Não dá para desfazer.`
+                  : `Apagar ${nomeMes(m)} com todas as compras, receitas, despesas e pagamentos dele? Não dá para desfazer.`,
                 async () => {
                   await del(`/api/meses/${m}`)
                   await atualizar()
                   avisar(`${nomeMes(m)} apagado.`)
-                }, 'Apagar o mês')}>Apagar</button>
+                }, m === atual ? 'Apagar o mês atual' : 'Apagar o mês')}>Apagar</button>
             )}
           </li>
         ))}

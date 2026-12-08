@@ -24,11 +24,13 @@ class Meses:
                              "Use a virada de mês para abri-lo.")
 
     def apagar(self, codigo) -> bool:
-        """Apaga um mês antigo com todos os seus lançamentos. O mês atual não pode ser apagado."""
-        if codigo == self.ativo():
-            raise ValueError("Não é possível apagar o mês atual.")
-        if codigo not in self.sessoes():
+        """Apaga um mês com todos os seus lançamentos. Se for o mês atual, o anterior volta a ser
+        o atual, como estava antes da virada. O único mês aberto não pode ser apagado."""
+        sessoes = self.sessoes()
+        if codigo not in sessoes:
             raise ValueError("Esse mês não está aberto.")
+        if len(sessoes) == 1:
+            raise ValueError("Não é possível apagar o único mês aberto.")
         with self.banco.transacao() as con:
             for tabela in ("compras", "receitas", "despesas", "pagamentos"):
                 con.execute(f"DELETE FROM {tabela} WHERE mes = ?", (codigo,))

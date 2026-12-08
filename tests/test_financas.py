@@ -198,6 +198,22 @@ def _banco_proprio(tmp_path):
     return Financas(BancoSqlite(tmp_path / "proprio.db"), pasta_backups=tmp_path / "copias")
 
 
+def test_apagar_o_mes_atual_volta_para_o_anterior_como_estava(tmp_path):
+    import pytest
+    app = _banco_proprio(tmp_path)
+    cartao = app.listar_cartoes()[0]["nome"]
+    app.lancar_compra(cartao, "TV", "R$ 100,00", parcelas="2/10")
+    origem = app.mes_ativo()
+    with pytest.raises(ValueError, match="único mês"):
+        app.apagar_mes(origem)
+    novo = app.virar_mes()["novo"]
+    app.lancar_compra(cartao, "Só no novo", "R$ 5,00")
+    assert app.apagar_mes(novo)
+    assert app.sessoes() == [origem] and app.mes_ativo() == origem
+    assert [(c["item"], c["parcelas"]) for c in app.listar_compras()] == [("TV", "2/10")]
+    assert app.listar_compras(mes=novo) == []
+
+
 def test_restaurar_volta_os_dados_da_copia_com_os_mesmos_ids(tmp_path):
     app = _banco_proprio(tmp_path)
     cartao = app.listar_cartoes()[0]["nome"]
