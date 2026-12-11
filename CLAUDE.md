@@ -72,6 +72,7 @@ python -m controle_financeiro.servidor_claude entrar   # login do MCP (guarda s�
 ## Ambiente
 
 - Python: `FINANCAS_BANCO` (`postgres` padrão; `sqlite` nos testes), `FINANCAS_DB`, `FINANCAS_PASTA`, `FINANCAS_FUSO` (America/Sao_Paulo), `SUPABASE_URL`, `SUPABASE_CHAVE`, `SUPABASE_PREFIXO`.
+- Pluggy (só leitura, `nucleo/pluggy.py`): `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` e `PLUGGY_EMAIL` (única conta que usa essas ferramentas pela internet).
 - Site: `VITE_SUPABASE_URL`, `VITE_SUPABASE_CHAVE` (Vercel ou `web/.env.local`); `VITE_MODO_LOCAL=1` = sem login.
 - `requirements.txt` é o que o Vercel instala; mantenha igual à base do `pyproject.toml`.
 - Visual: cores e fonte nos tokens de `web/src/estilo.css`; celular primeiro.

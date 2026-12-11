@@ -589,7 +589,7 @@ def _financas_do_token(token: str) -> Financas:
     return financas(f"Bearer {token}")
 
 
-def _token_valido(token: str) -> bool:
+def _token_valido(token: str) -> str | bool:
     from controle_financeiro.dados.banco import configuracao_supabase
     from controle_financeiro.servidor_claude.remoto import validar_token_supabase
     url, chave = configuracao_supabase()

@@ -20,19 +20,25 @@ from controle_financeiro.servidor_claude.servidor import mcp
 CAMINHO_METADADOS = "/.well-known/oauth-protected-resource"
 
 
-def validar_token_supabase(url: str, chave: str) -> Callable[[str], bool]:
-    """Devolve uma função que diz se o token é de um usuário logado (pergunta ao próprio Supabase)."""
-    def validar(token: str) -> bool:
+def validar_token_supabase(url: str, chave: str) -> Callable[[str], str | bool]:
+    """Devolve uma função que confere o token no próprio Supabase: o e-mail do usuário logado
+    (True se o Supabase não informar) ou False."""
+    def validar(token: str) -> str | bool:
         try:
             resp = requests.get(f"{url}/auth/v1/user", timeout=10,
                                 headers={"apikey": chave, "Authorization": f"Bearer {token}"})
         except requests.RequestException:
             return False
-        return resp.status_code == 200
+        if resp.status_code != 200:
+            return False
+        try:
+            return str(resp.json().get("email") or "") or True
+        except (ValueError, AttributeError):
+            return True
     return validar
 
 
-def criar_app_mcp(criar_financas: Callable[[str], Financas], validar_token: Callable[[str], bool]):
+def criar_app_mcp(criar_financas: Callable[[str], Financas], validar_token: Callable[[str], str | bool]):
     """App ASGI do servidor MCP remoto. criar_financas(token) -> Financas do usuário do token."""
 
     async def chamar(scope, receive, send):
@@ -41,7 +47,8 @@ def criar_app_mcp(criar_financas: Callable[[str], Financas], validar_token: Call
         cabecalhos = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         autorizacao = cabecalhos.get("authorization", "")
         token = autorizacao[7:].strip() if autorizacao.lower().startswith("bearer ") else ""
-        if not token or not validar_token(token):
+        usuario = validar_token(token) if token else False
+        if not usuario:
             host = cabecalhos.get("host", "")
             aviso = f'Bearer resource_metadata="https://{host}{CAMINHO_METADADOS}"'
             await _responder(send, 401, {"erro": "Entre com seu e-mail e senha."},
@@ -50,7 +57,8 @@ def criar_app_mcp(criar_financas: Callable[[str], Financas], validar_token: Call
         # Gerenciador novo a cada chamada: no modo sem estado ele só precisa de um run() ativo,
         # e isso não depende do lifespan do servidor (que o Vercel pode não executar).
         gerenciador = StreamableHTTPSessionManager(app=mcp._mcp_server, json_response=True, stateless=True)
-        ficha = usar_financas_remoto(criar_financas(token))
+        email = usuario if isinstance(usuario, str) else ""
+        ficha = usar_financas_remoto(criar_financas(token), email)
         try:
             async with gerenciador.run():
                 await gerenciador.handle_request(scope, receive, send)

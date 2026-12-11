@@ -6,6 +6,7 @@ import logging
 from datetime import date
 
 from controle_financeiro.config import PASTA
+from controle_financeiro.nucleo import pluggy
 from controle_financeiro.dados.banco import criar_banco
 from controle_financeiro.nucleo.caixinhas import Caixinhas
 from controle_financeiro.nucleo.capital_giro import CapitalGiro
@@ -51,6 +52,13 @@ class Financas:
     @classmethod
     def do_usuario(cls, usuario: str, cliente=None) -> "Financas":
         return cls(criar_banco(usuario, cliente), PASTA / "backups" / slug(usuario))
+
+    # ----- Pluggy (somente leitura, não usa o banco do app) -----
+    def pluggy_contas(self):
+        return pluggy.contas()
+
+    def pluggy_transacoes(self, de, ate, banco=""):
+        return pluggy.transacoes(de, ate, banco)
 
     def versao(self) -> int:
         return self.banco.versao()

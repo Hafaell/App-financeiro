@@ -6,11 +6,15 @@ então o site atualiza em até alguns segundos depois de qualquer mudança.
 
 Mês vazio em qualquer ferramenta = o mês em que você está (o mais recente aberto).
 """
+import os
+
 from mcp.server.fastmcp import FastMCP
 
-from controle_financeiro.dados.contexto import fin
+from controle_financeiro.dados.contexto import email_remoto, fin
 
 mcp = FastMCP("controle-financeiro")
+# Sem isto, o servidor se apresenta com a versão da biblioteca mcp. Suba ao mudar as ferramentas.
+mcp._mcp_server.version = "1.31.0"
 
 
 # ----- meses -----
@@ -357,3 +361,42 @@ def listar_caixinhas() -> list[dict]:
 def definir_caixinha(dono: str, nome: str, valor: str) -> dict:
     """Cria uma caixinha ou atualiza o valor de uma existente (ex.: dono 'Rafael', nome 'Reserva')."""
     return {"ok": fin().definir_caixinha(dono, nome, valor)}
+
+
+# ----- Pluggy (somente leitura) -----
+
+def _so_o_dono() -> None:
+    """As chaves do Pluggy são do servidor, não de cada usuário, e o site aceita cadastro.
+    Pela internet, só a conta de PLUGGY_EMAIL pode ler. No PC, quem tem as chaves é o próprio dono."""
+    email = email_remoto()
+    if email is None:
+        return
+    dono = (os.environ.get("PLUGGY_EMAIL") or "").strip().lower()
+    if not dono:
+        raise ValueError("Falta configurar a variável de ambiente PLUGGY_EMAIL.")
+    if email.strip().lower() != dono:
+        raise ValueError("Esta conta não tem acesso às ferramentas do Pluggy.")
+
+
+@mcp.tool()
+def pluggy_contas() -> dict:
+    """Contas bancárias reais no Pluggy (Inter e Nubank), SOMENTE LEITURA. Por item: banco,
+    status e última atualização; contas correntes com saldo; cartões com saldo_total (tudo o que
+    se deve) e, separadas, as faturas (fechamento, vencimento e valor).
+    Não use saldo_total como fatura do mês."""
+    app = fin()
+    _so_o_dono()
+    return app.pluggy_contas()
+
+
+@mcp.tool()
+def pluggy_transacoes(de: str, ate: str, banco: str = "") -> dict:
+    """Transações reais do Pluggy no período, SOMENTE LEITURA, para conferir com o que está no app.
+    de e ate: AAAA-MM-DD (inclusive). banco: 'Inter', 'Nubank' ou vazio (os dois).
+    valor é sempre positivo e em reais; natureza diz se é débito (saiu / compra) ou crédito
+    (entrou / pagamento ou estorno). pendente=True inclui lançamentos ainda não efetivados e
+    parcelas futuras. Se 'completo' for falso, parte das contas não foi lida: veja 'avisos'.
+    Não lança nada no app."""
+    app = fin()
+    _so_o_dono()
+    return app.pluggy_transacoes(de, ate, banco)

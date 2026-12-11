@@ -33,6 +33,13 @@ no site indica que sim). O `05` é o que libera o cadastro de contas novas.
 | `SUPABASE_CHAVE` | chave **pública** (anon / publishable) | mesmo lugar |
 | `VITE_SUPABASE_URL` | igual a `SUPABASE_URL` | (o site só enxerga variáveis com `VITE_`) |
 | `VITE_SUPABASE_CHAVE` | igual a `SUPABASE_CHAVE` | |
+| `PLUGGY_CLIENT_ID` | client ID do Pluggy | dashboard.pluggy.ai |
+| `PLUGGY_CLIENT_SECRET` | client secret do Pluggy (vence em 180 dias) | mesmo lugar |
+| `PLUGGY_ITEM_IDS` | itemIds do Inter e do Nubank, separados por vírgula | mesmo lugar |
+| `PLUGGY_EMAIL` | e-mail da sua conta no app: só ela usa as ferramentas do Pluggy | |
+
+As variáveis `PLUGGY_*` só são necessárias para `pluggy_contas` e `pluggy_transacoes` (somente leitura).
+Não ative a lista de IPs permitidos no Pluggy: a Vercel não tem IP fixo.
 
 O fuso de São Paulo é definido no `api/index.py` (o Vercel não deixa cadastrar `TZ`, nome
 reservado); para outro fuso, use a variável `FINANCAS_FUSO`.

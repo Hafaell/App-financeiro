@@ -81,3 +81,11 @@ def test_endpoint_montado_no_site_exige_login(monkeypatch):
     resp = TestClient(api.app, follow_redirects=False).post("/api/mcp", json={}, headers=CABECALHOS)
     assert resp.status_code == 401  # e não 307: o endereço sem barra final é o que o Claude chama
     assert "resource_metadata" in resp.headers["www-authenticate"]
+
+
+def test_apresenta_a_versao_e_as_ferramentas_do_pluggy(cliente):
+    inicio = _rpc(cliente, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                          "clientInfo": {"name": "teste", "version": "1"}})
+    assert inicio.json()["result"]["serverInfo"]["version"] == "1.31.0"
+    nomes = {t["name"] for t in _rpc(cliente, "tools/list").json()["result"]["tools"]}
+    assert {"pluggy_contas", "pluggy_transacoes"} <= nomes
