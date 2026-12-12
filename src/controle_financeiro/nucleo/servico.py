@@ -60,10 +60,6 @@ class Financas:
     def pluggy_transacoes(self, de, ate, banco=""):
         return pluggy.transacoes(de, ate, banco)
 
-    def pluggy_atualizar(self, banco=""):
-        """Única chamada ao Pluggy que não é leitura: pede uma nova sincronização dos itens."""
-        return pluggy.atualizar(banco)
-
     def versao(self) -> int:
         return self.banco.versao()
 

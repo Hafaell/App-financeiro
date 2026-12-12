@@ -38,8 +38,7 @@ no site indica que sim). O `05` é o que libera o cadastro de contas novas.
 | `PLUGGY_ITEM_IDS` | itemIds do Inter e do Nubank, separados por vírgula | mesmo lugar |
 | `PLUGGY_EMAIL` | e-mail da sua conta no app: só ela usa as ferramentas do Pluggy | |
 
-As variáveis `PLUGGY_*` só são necessárias para `pluggy_contas` e `pluggy_transacoes` (somente leitura)
-e `pluggy_atualizar` (pede uma nova sincronização; o Pluggy recusa itens do conector MeuPluggy).
+As variáveis `PLUGGY_*` só são necessárias para `pluggy_contas` e `pluggy_transacoes` (somente leitura).
 Não ative a lista de IPs permitidos no Pluggy: a Vercel não tem IP fixo.
 
 O fuso de São Paulo é definido no `api/index.py` (o Vercel não deixa cadastrar `TZ`, nome
