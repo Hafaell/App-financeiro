@@ -35,6 +35,8 @@ class PluggyFalso:
     def __init__(self):
         self.chamadas = []
         self.falha = {}  # caminho -> Resposta
+        self.falha_patch = {}  # caminho -> Resposta (só para PATCH)
+        self.corpos_patch = []
 
     def __call__(self, metodo, url, timeout, headers=None, json=None):
         partes = urlsplit(url)
@@ -46,6 +48,13 @@ class PluggyFalso:
         if partes.path == "/auth":
             return Resposta(200, {"apiKey": "chave-temporaria"})
         assert headers == {"X-API-KEY": "chave-temporaria"}
+        if metodo == "PATCH":
+            assert partes.path.startswith("/items/") and not partes.query
+            self.corpos_patch.append(json)
+            return self.falha_patch.get(partes.path) or Resposta(
+                200, {"status": "UPDATING", "executionStatus": "CREATED",
+                      "lastUpdatedAt": "2026-12-09T10:00:00Z", "error": None})
+        assert metodo == "GET"
         if partes.path.startswith("/items/"):
             nome = {"i-inter": "Banco Inter", "i-nu": "Nubank"}[partes.path.split("/")[-1]]
             return Resposta(200, {"connector": {"name": nome}, "status": "UPDATED",
@@ -208,3 +217,66 @@ def test_pelo_api_mcp_o_email_chega_a_ferramenta(falso, usuario, liberado):
     resultado = resposta.json()["result"]
     assert resultado.get("isError", False) is not liberado
     assert ("não tem acesso" in resultado["content"][0]["text"]) is not liberado
+
+
+def _patches(falso):
+    return [p for m, p, _ in falso.chamadas if m == "PATCH"]
+
+
+def test_atualizar_pede_sincronizacao_dos_dois_com_corpo_vazio(falso):
+    r = servidor.pluggy_atualizar()
+    assert [(i["banco"], i["pedido_aceito"], i["status"]) for i in r["itens"]] == [
+        ("Inter", True, "UPDATING"), ("Nubank", True, "UPDATING")]
+    assert _patches(falso) == ["/items/i-inter", "/items/i-nu"] and falso.corpos_patch == [{}, {}]
+    assert "erro" not in r["itens"][0]
+    assert "chave-temporaria" not in json.dumps(r) and SEGREDO not in json.dumps(r)
+
+
+def test_atualizar_so_um_banco(falso):
+    r = servidor.pluggy_atualizar("nubank")
+    assert [i["banco"] for i in r["itens"]] == ["Nubank"] and _patches(falso) == ["/items/i-nu"]
+
+
+def test_recusa_do_meupluggy_volta_como_veio_e_nao_para_o_outro(falso):
+    falso.falha_patch["/items/i-inter"] = Resposta(
+        400, {"code": 400, "codeDescription": "MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED",
+              "message": "MeuPluggy item cant be updated"})
+    falso.falha_patch["/items/i-nu"] = Resposta(
+        409, {"codeDescription": "CLIENT_IS_UPDATING_BEFORE_ALLOWED_FREQUENCY",
+              "message": "Client updates on this item are allowed at most every 8 hours"})
+    inter, nubank = servidor.pluggy_atualizar()["itens"]
+    assert inter == {"item_id": "i-inter", "banco": "Inter", "pedido_aceito": False, "status": None,
+                     "http": 400, "codigo": "MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED",
+                     "erro": "MeuPluggy item cant be updated"}
+    assert nubank["http"] == 409 and nubank["erro"].startswith("Client updates on this item")
+
+
+def test_atualizar_item_com_erro_de_login(falso):
+    falso.falha_patch["/items/i-nu"] = Resposta(200, {
+        "status": "LOGIN_ERROR", "executionStatus": "USER_AUTHORIZATION_EXPIRED",
+        "error": {"code": "USER_AUTHORIZATION_EXPIRED", "message": "Autorização vencida"}})
+    nubank = servidor.pluggy_atualizar("Nubank")["itens"][0]
+    assert nubank["status"] == "LOGIN_ERROR" and nubank["erro"] == "Autorização vencida"
+
+
+def test_atualizar_credenciais_recusadas_sem_expor_as_chaves(falso):
+    falso.falha_patch["/items/i-inter"] = Resposta(401, {"message": SEGREDO})
+    with pytest.raises(ValueError, match="credenciais") as erro:
+        servidor.pluggy_atualizar("Inter")
+    assert SEGREDO not in str(erro.value)
+
+
+def test_atualizar_banco_invalido_nao_chama_o_pluggy(falso):
+    with pytest.raises(ValueError, match="Banco inválido"):
+        servidor.pluggy_atualizar("Itaú")
+    assert falso.chamadas == []
+
+
+def test_pela_internet_so_o_dono_atualiza(falso):
+    ficha = usar_financas_remoto(falso.app, "outra@exemplo.com")
+    try:
+        with pytest.raises(ValueError, match="não tem acesso"):
+            servidor.pluggy_atualizar()
+    finally:
+        desfazer_financas_remoto(ficha)
+    assert falso.chamadas == []

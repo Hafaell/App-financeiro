@@ -14,7 +14,7 @@ from controle_financeiro.dados.contexto import email_remoto, fin
 
 mcp = FastMCP("controle-financeiro")
 # Sem isto, o servidor se apresenta com a versão da biblioteca mcp. Suba ao mudar as ferramentas.
-mcp._mcp_server.version = "1.31.0"
+mcp._mcp_server.version = "1.32.0"
 
 
 # ----- meses -----
@@ -363,7 +363,7 @@ def definir_caixinha(dono: str, nome: str, valor: str) -> dict:
     return {"ok": fin().definir_caixinha(dono, nome, valor)}
 
 
-# ----- Pluggy (somente leitura) -----
+# ----- Pluggy (leitura; pluggy_atualizar só pede sincronização) -----
 
 def _so_o_dono() -> None:
     """As chaves do Pluggy são do servidor, não de cada usuário, e o site aceita cadastro.
@@ -400,3 +400,16 @@ def pluggy_transacoes(de: str, ate: str, banco: str = "") -> dict:
     app = fin()
     _so_o_dono()
     return app.pluggy_transacoes(de, ate, banco)
+
+
+@mcp.tool()
+def pluggy_atualizar(banco: str = "") -> dict:
+    """Pede ao Pluggy para sincronizar de novo os itens reais (Inter e Nubank) com o banco.
+    Não lê nem muda transações e não lança nada no app: só dispara a atualização, que roda em
+    segundo plano. banco: 'Inter', 'Nubank' ou vazio (os dois). Por item devolve banco,
+    pedido_aceito, status e, se o Pluggy recusar, erro com a mensagem dele como veio (itens do
+    MeuPluggy e pedidos acima do limite de frequência costumam ser recusados).
+    Use só quando o usuário pedir. Depois confira com pluggy_contas (ultima_atualizacao)."""
+    app = fin()
+    _so_o_dono()
+    return app.pluggy_atualizar(banco)

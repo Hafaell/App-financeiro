@@ -1,7 +1,8 @@
 """Leitura das contas do dono do app no Pluggy (https://docs.pluggy.ai), para conferir transações.
 
-SOMENTE LEITURA: o único POST é o /auth, que troca as credenciais por uma chave temporária.
-Nada aqui cria, altera, apaga ou sincroniza itens, e nada é gravado no banco do app.
+Quase tudo é SOMENTE LEITURA: o POST /auth só troca as credenciais por uma chave temporária.
+A única exceção é atualizar(), que pede ao Pluggy uma nova sincronização (PATCH /items/{id}, corpo
+vazio). Nada aqui cria, apaga ou muda dados no Pluggy, e nada é gravado no banco do app.
 
 As credenciais vêm só das variáveis de ambiente e nunca aparecem em respostas, erros ou logs.
 """
@@ -106,10 +107,15 @@ def _api_key(renovar: bool = False) -> str:
     return valor
 
 
-def _get(caminho: str) -> dict:
-    resposta = _enviar("GET", caminho, headers={"X-API-KEY": _api_key()})
+def _com_chave(metodo: str, caminho: str, **extras):
+    resposta = _enviar(metodo, caminho, headers={"X-API-KEY": _api_key()}, **extras)
     if resposta.status_code in (401, 403):  # a chave pode ter vencido antes da hora: tenta uma nova
-        resposta = _enviar("GET", caminho, headers={"X-API-KEY": _api_key(renovar=True)})
+        resposta = _enviar(metodo, caminho, headers={"X-API-KEY": _api_key(renovar=True)}, **extras)
+    return resposta
+
+
+def _get(caminho: str) -> dict:
+    resposta = _com_chave("GET", caminho)
     if resposta.status_code != 200:
         raise _erro(resposta)
     return _corpo(resposta)
@@ -296,12 +302,17 @@ def _periodo(de: str, ate: str) -> tuple[date, date]:
     return datas[0], datas[1]
 
 
+def _banco_alvo(banco: str) -> str | None:
+    alvo = next((b for b in BANCOS if b.lower() == (banco or "").strip().lower()), None)
+    if (banco or "").strip() and not alvo:
+        raise ErroPluggy("Banco inválido: use 'Inter', 'Nubank' ou deixe vazio.")
+    return alvo
+
+
 def transacoes(de: str, ate: str, banco: str = "") -> dict:
     """Transações de todas as contas no período (datas inclusivas), da mais antiga para a mais nova."""
     inicio, fim = _periodo(de, ate)
-    alvo = next((b for b in BANCOS if b.lower() == banco.strip().lower()), None)
-    if banco.strip() and not alvo:
-        raise ErroPluggy("Banco inválido: use 'Inter', 'Nubank' ou deixe vazio.")
+    alvo = _banco_alvo(banco)
     lista, avisos, encontrados, lidos, completo = [], [], [], 0, True
     for item_id in _itens():
         try:
@@ -340,3 +351,56 @@ def transacoes(de: str, ate: str, banco: str = "") -> dict:
     return {"transacoes": lista, "quantidade": len(lista),
             "completo": completo,
             "avisos": avisos}
+
+
+# ----- pedido de atualização (a única chamada que não é leitura) -----
+
+def _pedir_atualizacao(item_id: str) -> dict:
+    """PATCH /items/{id} com corpo vazio: o Pluggy sincroniza de novo com as credenciais guardadas.
+    Recusa do Pluggy volta com a mensagem dele como veio (ex.: item do MeuPluggy, limite de
+    frequência, atualização já em andamento)."""
+    resposta = _com_chave("PATCH", f"/items/{item_id}", json={})
+    corpo = _corpo(resposta)
+    if resposta.status_code == 200:
+        problema = corpo.get("error") or {}
+        saida = {"pedido_aceito": True,
+                 "status": corpo.get("status"),
+                 "status_da_sincronizacao": corpo.get("executionStatus"),
+                 "ultima_atualizacao": corpo.get("lastUpdatedAt")}
+        if problema:
+            saida["erro"] = problema.get("message") or problema.get("code")
+        return saida
+    if resposta.status_code in (401, 403):
+        raise ErroPluggy("O Pluggy recusou as credenciais. Confira PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET.")
+    mensagem = corpo.get("message")
+    return {"pedido_aceito": False,
+            "status": None,
+            "http": resposta.status_code,
+            "codigo": corpo.get("codeDescription") or corpo.get("code"),
+            "erro": str(mensagem) if mensagem else str(_erro(resposta))}
+
+
+def atualizar(banco: str = "") -> dict:
+    """Pede ao Pluggy para sincronizar de novo os itens (todos, ou só os do banco informado)."""
+    alvo = _banco_alvo(banco)
+    itens, encontrados = [], []
+    for item_id in _itens():
+        try:
+            item, brutas = _item(item_id)
+        except ErroDoRecurso as erro:
+            itens.append({"item_id": item_id, "banco": None, "pedido_aceito": False,
+                          "status": None, "erro": str(erro)})
+            continue
+        nome = _banco(item, brutas)
+        encontrados.append(nome)
+        if alvo and nome != alvo:
+            continue
+        itens.append({"item_id": item_id, "banco": nome, **_pedir_atualizacao(item_id)})
+    if alvo and not any(i["banco"] == alvo for i in itens):
+        raise ErroPluggy(f"Nenhum item é do {alvo}. Bancos encontrados: "
+                         f"{', '.join(encontrados) or 'nenhum'}.")
+    return {"itens": itens,
+            "observacao": "A sincronização roda em segundo plano no Pluggy. Confira em alguns "
+                          "minutos com pluggy_contas (ultima_atualizacao). Itens do conector "
+                          "MeuPluggy costumam ser recusados: o próprio MeuPluggy os atualiza "
+                          "uma vez por dia."}
