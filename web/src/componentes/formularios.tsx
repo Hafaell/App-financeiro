@@ -23,6 +23,19 @@ function campoDataCompra(nova: string, antes: string | null | undefined): { data
   return { data_compra: nova || null }
 }
 
+/** Maior total de parcelas na lista; uma compra antiga com mais parcelas ainda aparece. */
+const MAX_PARCELAS = 24
+
+const numeros = (ate: number) => Array.from({ length: ate }, (_, i) => i + 1)
+
+/** "3/12" vira [3, 12]; vazio ou inválido vira à vista [1, 1]. A parcela atual nunca passa do total. */
+function lerParcelas(texto?: string): [number, number] {
+  const m = /^(\d+)\/(\d+)$/.exec(texto ?? '')
+  if (!m) return [1, 1]
+  const total = Math.max(1, Number(m[2]))
+  return [Math.min(Math.max(1, Number(m[1])), total), total]
+}
+
 export function FormCompra({ aberto, fechar, compra }: { aberto: boolean; fechar: () => void; compra?: Compra }) {
   return (
     <Modal titulo={compra ? 'Editar compra' : 'Nova compra no cartão'} aberto={aberto} fechar={fechar}>
@@ -36,7 +49,7 @@ function CamposCompra({ compra, fechar }: { compra?: Compra; fechar: () => void 
   const [cartao, setCartao] = useState(compra?.cartao ?? inicio.cartoes[0]?.nome ?? '')
   const [item, setItem] = useState(compra?.item ?? '')
   const [valor, setValor] = useState(valorCampo(compra?.valor_parcela))
-  const [parcelas, setParcelas] = useState(compra && compra.parcelas !== '1/1' ? compra.parcelas : '')
+  const [[parcela, total], setParcelas] = useState(() => lerParcelas(compra?.parcelas))
   const [pessoa, setPessoa] = useState(compra && compra.pessoa !== '.' ? compra.pessoa : '')
   const [categoria, setCategoria] = useState(compra?.categoria_id ? String(compra.categoria_id) : '')
   const [recorrente, setRecorrente] = useState(Boolean(compra?.recorrente))
@@ -44,7 +57,7 @@ function CamposCompra({ compra, fechar }: { compra?: Compra; fechar: () => void 
 
   const enviar = async () => {
     const dados = {
-      cartao, item, valor_parcela: valor, parcelas: parcelas.trim() || '1/1', pessoa: pessoa.trim() || '.',
+      cartao, item, valor_parcela: valor, parcelas: `${parcela}/${total}`, pessoa: pessoa.trim() || '.',
       recorrente, categoria_id: categoria ? Number(categoria) : null,
       ...campoDataCompra(dataCompra, compra?.data_compra),
     }
@@ -83,9 +96,20 @@ function CamposCompra({ compra, fechar }: { compra?: Compra; fechar: () => void 
           <input id={id} value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" required
             placeholder="R$ 0,00" />
         )}</Campo>
-        <Campo rotulo="Parcelas" dica="Vazio = à vista">{(id) => (
-          <input id={id} value={parcelas} onChange={(e) => setParcelas(e.target.value)} placeholder="Ex.: 1/3"
-            inputMode="numeric" pattern="\d+/\d+" />
+        <Campo rotulo="Parcelas" dica="Parcela atual e total. À vista = 1 de 1.">{(id) => (
+          <div className="parcelas">
+            <select id={id} value={parcela} disabled={total === 1}
+              onChange={(e) => setParcelas([Number(e.target.value), total])}>
+              {numeros(total).map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <span>de</span>
+            <select aria-label="Total de parcelas" value={total}
+              onChange={(e) => { const t = Number(e.target.value); setParcelas([Math.min(parcela, t), t]) }}>
+              {numeros(Math.max(MAX_PARCELAS, total)).map((n) => (
+                <option key={n} value={n}>{n === 1 ? 'À vista' : `${n}x`}</option>
+              ))}
+            </select>
+          </div>
         )}</Campo>
       </div>
       <Campo rotulo="Pessoa" dica="Preencha se a compra é de outra pessoa (empréstimo). Vazio = sua.">{(id) => (

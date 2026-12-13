@@ -276,6 +276,9 @@ button.linha:hover { background: var(--primaria-clara); }
 .campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .campo label { font-weight: 700; font-size: 0.88rem; color: var(--tinta); }
 .campo input[type='color'] { height: 42px; padding: 4px; }
+.parcelas { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.parcelas span { color: var(--texto-suave); font-size: 0.9rem; }
+.parcelas select:disabled { opacity: 0.55; }
 .dica { color: var(--texto-suave); font-size: 0.78rem; }
 .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .marcar { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
