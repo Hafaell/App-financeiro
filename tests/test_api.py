@@ -47,6 +47,20 @@ def test_lancar_editar_apagar_e_desfazer_compra(cliente):
     assert [c["id"] for c in cliente.get("/api/compras").json()] == [id_]
 
 
+def test_data_da_compra_pelo_site(cliente):
+    id_ = cliente.post("/api/compras", json={"cartao": "inter", "item": "Pão", "valor_parcela": 8,
+                                             "data_compra": "2026-12-11"}).json()["id"]
+    assert cliente.get("/api/compras").json()[0]["data_compra"] == "2026-12-11"
+    assert cliente.patch(f"/api/compras/{id_}", json={"data_compra": "2026-12-10"}).json()["data_compra"] == "2026-12-10"
+    assert cliente.patch(f"/api/compras/{id_}", json={"data_compra": None}).json()["data_compra"] is None
+    assert cliente.post("/api/compras", json={"cartao": "inter", "item": "X", "valor_parcela": 1,
+                                              "data_compra": "31/02/2026"}).status_code == 400
+    did = cliente.post("/api/lancamentos/despesas", json={"descricao": "Pix", "valor": 10,
+                                                          "data_compra": "2026-12-09"}).json()["id"]
+    assert cliente.patch(f"/api/lancamentos/despesas/{did}",
+                         json={"data_compra": "2026-12-08"}).json()["data_compra"] == "2026-12-08"
+
+
 def test_erro_de_regra_vira_400_em_portugues(cliente):
     resp = cliente.post("/api/compras", json={"cartao": "Inter", "item": "", "valor_parcela": 10})
     assert resp.status_code == 400

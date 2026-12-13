@@ -79,6 +79,7 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
                     {despesa && <span>{nomeCategoria(l.categoria_id)}</span>}
                     {l.recorrente ? <span className="etiqueta">Recorrente</span> : null}
                     {despesa && ehDizimoAutomatico(l) && <span className="etiqueta">Automático</span>}
+                    {despesa && l.data_compra && <span>Em {data(l.data_compra)}</span>}
                     <span>Lançado em {data(l.data_lancamento)}</span>
                   </span>
                 </span>

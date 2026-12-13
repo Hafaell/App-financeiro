@@ -387,3 +387,101 @@ def test_supabase_sem_o_script_07_abre_e_desliga_so_o_historico(tmp_path):
     assert app.listar_caixinhas() == []  # abriu normalmente
     assert not app.caixinhas_tem_historico()
     app.definir_caixinha("Rafael", "Viagem", "R$ 10,00")  # grava sem tentar o histórico
+
+
+# ----- data da compra (dia em que foi feita, separado do dia do lançamento) -----
+
+def test_data_da_compra_aceita_formatos_e_fica_separada_do_lancamento():
+    from datetime import date
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    a = app.lancar_compra(cartao, "Padaria data", "R$ 12,00", data_compra="11/12/2026")
+    b = app.lancar_compra(cartao, "Farmácia data", "R$ 30,00", data_compra="2026-12-09")
+    c = app.lancar_compra(cartao, "Posto data", "R$ 90,00", data_compra="5/1/27")
+    d = app.lancar_compra(cartao, "Sem data", "R$ 5,00")
+    assert app.obter_compra(a)["data_compra"] == "2026-12-11"
+    assert app.obter_compra(a)["data_lancamento"] == date.today().isoformat()
+    assert app.obter_compra(b)["data_compra"] == "2026-12-09"
+    assert app.obter_compra(c)["data_compra"] == "2027-01-05"
+    assert app.obter_compra(d)["data_compra"] is None
+    assert any(x["id"] == a and x["data_compra"] == "2026-12-11" for x in app.listar_compras())
+
+
+def test_data_da_compra_invalida_nao_grava_nada():
+    import pytest
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    antes = len(app.listar_compras())
+    for errada in ("31/02/2026", "11/12", "ontem"):
+        with pytest.raises(ValueError):
+            app.lancar_compra(cartao, "Errada", "R$ 1,00", data_compra=errada)
+    assert len(app.listar_compras()) == antes
+
+
+def test_editar_data_da_compra_muda_so_a_data_e_vazio_tira():
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Mercado data", "R$ 80,00", parcelas="1/2")
+    antes = app.obter_compra(id_)
+    depois = app.editar_compra(id_, data_compra="11/12/2026")
+    assert depois["data_compra"] == "2026-12-11"
+    for campo in ("item", "parcelas", "valor_parcela", "data_lancamento", "mes"):
+        assert depois[campo] == antes[campo]
+    assert app.editar_compra(id_, valor_parcela="R$ 70,00")["data_compra"] == "2026-12-11"
+    assert app.editar_compra(id_, data_compra=None)["data_compra"] is None
+    app.editar_compra(id_, data_compra="2026-12-01")
+    assert app.editar_compra(id_, data_compra="")["data_compra"] is None
+
+
+def test_data_da_compra_nas_despesas_e_receitas_recusam():
+    import pytest
+    app = _app()
+    did = app.adicionar_lancamento("despesas", "Pix mercado data", "R$ 40,00", data_compra="10/12/2026")
+    assert app.obter_lancamento("despesas", did)["data_compra"] == "2026-12-10"
+    assert app.editar_lancamento("despesas", did, data_compra="2026-12-08")["data_compra"] == "2026-12-08"
+    assert app.editar_lancamento("despesas", did, valor="R$ 41,00")["data_compra"] == "2026-12-08"
+    with pytest.raises(ValueError):
+        app.adicionar_lancamento("receitas", "Salário data", "R$ 10,00", data_compra="10/12/2026")
+    rid = app.adicionar_lancamento("receitas", "Salário data", "R$ 10,00")
+    with pytest.raises(ValueError):
+        app.editar_lancamento("receitas", rid, data_compra="10/12/2026")
+
+
+def test_sem_data_o_insert_nem_cita_a_coluna():
+    """Sem o script 10 no Supabase a coluna não existe lá: quem não informa data continua funcionando."""
+    app = _app()
+    comandos = []
+    gravar = app.banco.gravar
+
+    def anotar(sql, args=()):
+        comandos.append(sql)
+        return gravar(sql, args)
+
+    app.banco.gravar = anotar
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Sem coluna", "R$ 5,00")
+    app.editar_compra(id_, valor_parcela="R$ 6,00")
+    app.adicionar_lancamento("despesas", "Sem coluna", "R$ 5,00")
+    assert comandos and not any("data_compra" in sql for sql in comandos)
+
+
+def test_virada_leva_a_data_da_parcela_e_assinatura_vai_sem_data(tmp_path):
+    app, origem, novo, _, marca = _virada(tmp_path, compras=[
+        ("Geladeira", "1/10", {"data_compra": "2026-11-20"}),
+        ("Streaming", "1/1", {"recorrente": True, "data_compra": "2026-11-05"}),
+    ], despesas=[("Dentista (1/3)", {"data_compra": "2026-11-15"})])
+    novas = {c["item"]: c for c in app.listar_compras(mes=novo)}
+    assert novas[f"Geladeira {marca}"]["data_compra"] == "2026-11-20"
+    assert novas[f"Streaming {marca}"]["data_compra"] is None
+    despesas = {d["descricao"]: d for d in app.listar_lancamentos("despesas", novo)}
+    assert despesas[f"Dentista (2/3) {marca}"]["data_compra"] == "2026-11-15"
+
+
+def test_desfazer_exclusao_mantem_a_data_da_compra():
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Desfazer data", "R$ 9,00", data_compra="11/12/2026")
+    linha = app.obter_compra(id_)
+    app.apagar_compra(id_)
+    app.recolocar("compras", linha)
+    assert app.obter_compra(id_)["data_compra"] == "2026-12-11"

@@ -91,3 +91,23 @@ def test_caixinhas_pela_ayla(app):
 def test_previsao_pela_ayla(app):
     r = servidor.previsao_proximo_mes()
     assert set(r) >= {"mes", "receitas", "despesas", "meu_cartao", "emprestimos", "saldo"}
+
+
+def test_ayla_lanca_edita_e_lista_a_data_da_compra(app):
+    cartao = app.listar_cartoes()[0]["nome"]
+    r = servidor.lancar_compra(cartao, "Tf Alimentos teste", "R$ 25,00", categoria="Alimentação",
+                               data_compra="11/12/2026")
+    assert r["ok"]
+    compra = next(c for c in servidor.listar_compras() if c["id"] == r["id"])
+    assert compra["data_compra"] == "2026-12-11"
+    assert servidor.editar_compra(r["id"], data_compra="2026-12-10")["compra"]["data_compra"] == "2026-12-10"
+    assert servidor.editar_compra(r["id"], data_compra="-")["compra"]["data_compra"] is None
+    sem = servidor.lancar_compra(cartao, "Sem data teste", "R$ 5,00")
+    assert app.obter_compra(sem["id"])["data_compra"] is None
+
+
+def test_ayla_data_da_compra_nas_despesas(app):
+    r = servidor.adicionar_lancamento("despesas", "Pix padaria teste", "R$ 15,00", data_compra="09/12/2026")
+    assert app.obter_lancamento("despesas", r["id"])["data_compra"] == "2026-12-09"
+    e = servidor.editar_lancamento("despesas", r["id"], data_compra="08/12/2026")
+    assert e["lancamento"]["data_compra"] == "2026-12-08"

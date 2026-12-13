@@ -16,7 +16,8 @@ TABELAS = [
         valor_real {REAL},
         recorrente INTEGER NOT NULL DEFAULT 0,
         categoria_id {INT},
-        data_lancamento TEXT
+        data_lancamento TEXT,
+        data_compra TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS receitas (
         id {ID},
@@ -32,7 +33,8 @@ TABELAS = [
         valor {REAL} NOT NULL,
         recorrente INTEGER NOT NULL DEFAULT 0,
         categoria_id {INT},
-        data_lancamento TEXT
+        data_lancamento TEXT,
+        data_compra TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS caixinhas (
         id {ID},

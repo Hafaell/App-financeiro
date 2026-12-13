@@ -50,8 +50,8 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | POST | `/api/cartoes` | `adicionar_cartao(nome, cor)` |
 | PATCH | `/api/cartoes/{id}/datas` | `definir_datas_cartao(id, fechamento, vencimento)` |
 | GET | `/api/compras?mes=&cartao=` | `listar_compras(cartao, mes)` |
-| POST | `/api/compras` | `lancar_compra(...)` |
-| PATCH | `/api/compras/{id}` | `editar_compra(id, **campos)` (só os campos enviados) |
+| POST | `/api/compras` | `lancar_compra(...)`; `data_compra` opcional (AAAA-MM-DD ou DD/MM/AAAA) |
+| PATCH | `/api/compras/{id}` | `editar_compra(id, **campos)` (só os campos enviados; `data_compra` vazia ou null tira a data) |
 | DELETE | `/api/compras/{id}` | `apagar_compra(id)`; devolve a linha apagada em `apagada` (para o "Desfazer") |
 
 ## Receitas e despesas (`tabela` = `receitas` ou `despesas`)
@@ -59,7 +59,7 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | Método | Rota | Fachada |
 |---|---|---|
 | GET | `/api/lancamentos/{tabela}?mes=` | `listar_lancamentos(tabela, mes)` |
-| POST | `/api/lancamentos/{tabela}` | `adicionar_lancamento(...)` |
+| POST | `/api/lancamentos/{tabela}` | `adicionar_lancamento(...)`; `data_compra` opcional, só despesas |
 | PATCH | `/api/lancamentos/{tabela}/{id}` | `editar_lancamento(tabela, id, **campos)` |
 | DELETE | `/api/lancamentos/{tabela}/{id}` | `apagar_lancamento(tabela, id)`; devolve `apagada` |
 | POST | `/api/apagar-varios` | `apagar_varios(tabela, ids)` (`tabela` = `compras`, `receitas` ou `despesas`); devolve `apagadas` |

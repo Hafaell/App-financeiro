@@ -71,6 +71,7 @@ export function Transacoes() {
                         {c.recorrente ? <span className="etiqueta">Recorrente</span> : null}
                         {c.emprestimo ? <span className="etiqueta etiqueta-pessoa">{c.pessoa}</span> : null}
                         <span>{nomeCategoria(c.categoria_id)}</span>
+                        {c.data_compra && <span>Compra em {data(c.data_compra)}</span>}
                         <span className="so-pc">Lançado em {data(c.data_lancamento)}</span>
                       </span>
                     </span>

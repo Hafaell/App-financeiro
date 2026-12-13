@@ -23,6 +23,22 @@ def descricao_seguinte(despesa):
     return despesa["descricao"].replace(m[0], f"({nova})") if nova else None
 
 
+def _data_seguinte(linha):
+    """Data da compra no mês seguinte: a parcela continua sendo da mesma compra, então leva a
+    data. Recorrente (assinatura) é uma cobrança nova a cada mês, então vai sem data."""
+    return None if linha["recorrente"] else linha["data_compra"]
+
+
+def _inserir(con, tabela, valores: dict):
+    """INSERT com as colunas informadas. data_compra vazia fica de fora, para a virada funcionar
+    mesmo sem o script 10 no Supabase."""
+    if valores.get("data_compra") is None:
+        valores = {k: v for k, v in valores.items() if k != "data_compra"}
+    colunas = list(valores)
+    con.execute(f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({','.join('?' * len(colunas))})",
+                tuple(valores.values()))
+
+
 class Virada:
     """Regras:
     - Recorrente (cartões e despesas) permanece, sem avançar parcela.
@@ -50,13 +66,12 @@ class Virada:
                 if nova is None:
                     removidas.append((c["item"], c["cartao"]))
                     continue
-                con.execute(
-                    "INSERT INTO compras (mes, cartao, item, parcelas, valor_parcela, "
-                    "emprestimo, pessoa, valor_real, recorrente, categoria_id, data_lancamento) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    (novo, c["cartao"], c["item"], nova, c["valor_parcela"],
-                     c["emprestimo"], c["pessoa"], c["valor_real"], c["recorrente"], c["categoria_id"],
-                     c["data_lancamento"]))
+                _inserir(con, "compras", {
+                    "mes": novo, "cartao": c["cartao"], "item": c["item"], "parcelas": nova,
+                    "valor_parcela": c["valor_parcela"], "emprestimo": c["emprestimo"],
+                    "pessoa": c["pessoa"], "valor_real": c["valor_real"], "recorrente": c["recorrente"],
+                    "categoria_id": c["categoria_id"], "data_lancamento": c["data_lancamento"],
+                    "data_compra": _data_seguinte(c)})
                 if nova != c["parcelas"]:
                     avancadas.append((c["item"], c["cartao"], nova))
 
@@ -67,10 +82,10 @@ class Virada:
                     continue
                 if desc != d["descricao"]:
                     avancadas.append((desc, "Despesa", _PARCELA_NA_DESCRICAO.search(desc)[0][1:-1]))
-                con.execute("INSERT INTO despesas (mes, descricao, valor, recorrente, categoria_id, data_lancamento) "
-                            "VALUES (?,?,?,?,?,?)",
-                            (novo, desc, d["valor"], int(bool(d["recorrente"])), d["categoria_id"],
-                             d["data_lancamento"]))
+                _inserir(con, "despesas", {
+                    "mes": novo, "descricao": desc, "valor": d["valor"],
+                    "recorrente": int(bool(d["recorrente"])), "categoria_id": d["categoria_id"],
+                    "data_lancamento": d["data_lancamento"], "data_compra": _data_seguinte(d)})
 
             for r in con.execute("SELECT * FROM receitas WHERE mes = ?", (origem,)).fetchall():
                 con.execute("INSERT INTO receitas (mes, descricao, valor, data_lancamento) VALUES (?,?,?,?)",

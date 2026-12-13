@@ -2,7 +2,9 @@
 import re
 from datetime import date
 
-from controle_financeiro.nucleo.utilidades import dinheiro
+from controle_financeiro.nucleo.utilidades import data_compra as ler_data, dinheiro
+
+_MANTER = object()  # em atualizar: data da compra não informada, fica como está
 
 
 class Compras:
@@ -24,46 +26,60 @@ class Compras:
         return linhas[0] if linhas else None
 
     def lancar(self, cartao, item, valor_parcela, parcelas="1/1", mes=None,
-               pessoa=".", recorrente=False, categoria_id=None) -> int:
+               pessoa=".", recorrente=False, categoria_id=None, data_compra=None) -> int:
+        """data_compra: dia em que a compra foi feita (vazio = sem data). data_lancamento é
+        sempre o dia de hoje, em que a compra entrou no app."""
         m = self.meses.interpretar(mes)
         self.meses.exigir(m)
         dados = self._validar(cartao, item, parcelas, valor_parcela, pessoa,
                               recorrente, categoria_id)
+        colunas = ["mes", "cartao", "item", "parcelas", "valor_parcela", "emprestimo", "pessoa",
+                   "valor_real", "recorrente", "categoria_id", "data_lancamento"]
+        valores = [m, *dados, date.today().isoformat()]
+        data = ler_data(data_compra)
+        if data:  # só cita a coluna quando precisa: sem o script 10 o resto continua funcionando
+            colunas.append("data_compra")
+            valores.append(data)
         id_, _ = self.banco.gravar(
-            "INSERT INTO compras (mes, cartao, item, parcelas, valor_parcela, emprestimo, "
-            "pessoa, valor_real, recorrente, categoria_id, data_lancamento) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (m,) + dados + (date.today().isoformat(),))
+            f"INSERT INTO compras ({', '.join(colunas)}) VALUES ({','.join('?' * len(colunas))})",
+            tuple(valores))
         return id_
 
     def atualizar(self, id_, cartao, item, parcelas, valor_parcela, pessoa=".",
-                  recorrente=False, categoria_id=None) -> bool:
+                  recorrente=False, categoria_id=None, data_compra=_MANTER) -> bool:
+        """data_compra omitida = não muda; vazia = tira a data."""
         dados = self._validar(cartao, item, parcelas, valor_parcela, pessoa,
                               recorrente, categoria_id)
+        extra, valor_extra = "", ()
+        if data_compra is not _MANTER:
+            extra, valor_extra = ", data_compra = ?", (ler_data(data_compra),)
         _, n = self.banco.gravar(
             "UPDATE compras SET cartao = ?, item = ?, parcelas = ?, valor_parcela = ?, "
-            "emprestimo = ?, pessoa = ?, valor_real = ?, recorrente = ?, categoria_id = ? WHERE id = ?",
-            dados + (int(id_),))
+            "emprestimo = ?, pessoa = ?, valor_real = ?, recorrente = ?, categoria_id = ?"
+            f"{extra} WHERE id = ?",
+            dados + valor_extra + (int(id_),))
         if n == 0:
             raise ValueError("Compra não encontrada.")
         return True
 
     CAMPOS_EDITAVEIS = ("cartao", "item", "parcelas", "valor_parcela", "pessoa", "recorrente",
-                        "categoria_id")
+                        "categoria_id", "data_compra")
 
     def editar(self, id_, **campos) -> dict:
         """Muda só os campos informados de uma compra que já existe (os outros ficam como estão).
-        Mantém o id, o mês e a data de lançamento. Devolve a compra como ficou."""
+        Mantém o id, o mês e a data de lançamento (data_compra pode mudar). Devolve a compra como ficou."""
         desconhecidos = set(campos) - set(self.CAMPOS_EDITAVEIS)
         if desconhecidos:
             raise ValueError(f"Campo que não pode ser editado: {', '.join(sorted(desconhecidos))}.")
         atual = self.obter(id_)
         if not atual:
             raise ValueError("Compra não encontrada.")
-        novos = {k: atual[k] for k in self.CAMPOS_EDITAVEIS}
+        novos = {k: atual.get(k) for k in self.CAMPOS_EDITAVEIS}
         novos.update(campos)
+        extra = {"data_compra": campos["data_compra"]} if "data_compra" in campos else {}
         self.atualizar(id_, novos["cartao"], novos["item"], novos["parcelas"], novos["valor_parcela"],
                        pessoa=novos["pessoa"], recorrente=novos["recorrente"],
-                       categoria_id=novos["categoria_id"])
+                       categoria_id=novos["categoria_id"], **extra)
         return self.obter(id_)
 
     def apagar(self, id_) -> bool:

@@ -84,3 +84,27 @@ def meses_entre(inicio: str, fim: str) -> int:
     ai, mi = map(int, inicio.split("-"))
     af, mf = map(int, fim.split("-"))
     return (af - ai) * 12 + (mf - mi) + 1
+
+
+def data_compra(valor):
+    """Data em que a compra foi feita. Aceita '2026-12-11', '11/12/2026' ou '11/12/26'.
+    Vazio ou None = sem data (devolve None). Devolve no formato AAAA-MM-DD."""
+    if valor is None:
+        return None
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", texto)
+    if m:
+        ano, mes, dia = int(m[1]), int(m[2]), int(m[3])
+    else:
+        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})", texto)
+        if not m:
+            raise ValueError(f"Não entendi a data '{texto}'. Use 11/12/2026 ou 2026-12-11.")
+        dia, mes, ano = int(m[1]), int(m[2]), int(m[3])
+        if ano < 100:
+            ano += 2000
+    try:
+        return date(ano, mes, dia).isoformat()
+    except ValueError:
+        raise ValueError(f"A data '{texto}' não existe.") from None

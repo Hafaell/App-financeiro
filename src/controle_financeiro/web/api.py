@@ -198,6 +198,7 @@ class NovaCompra(BaseModel):
     pessoa: str = "."
     recorrente: bool = False
     categoria_id: Optional[int] = None
+    data_compra: Optional[str] = None
 
 
 class EdicaoCompra(BaseModel):
@@ -208,6 +209,7 @@ class EdicaoCompra(BaseModel):
     pessoa: Optional[str] = None
     recorrente: Optional[bool] = None
     categoria_id: Optional[int] = None
+    data_compra: Optional[str] = None  # "" ou null tira a data
 
 
 @app.post("/api/cartoes")
@@ -229,7 +231,8 @@ def compras(fin: Fin, mes: str = "", cartao: str = ""):
 def lancar_compra(fin: Fin, dados: NovaCompra):
     id_ = fin.lancar_compra(dados.cartao, dados.item, dados.valor_parcela, dados.parcelas or "1/1",
                             mes=dados.mes or None, pessoa=dados.pessoa or ".",
-                            recorrente=dados.recorrente, categoria_id=dados.categoria_id)
+                            recorrente=dados.recorrente, categoria_id=dados.categoria_id,
+                            data_compra=dados.data_compra or None)
     return {"id": id_}
 
 
@@ -253,6 +256,7 @@ class NovoLancamento(BaseModel):
     mes: Optional[str] = None
     recorrente: bool = False
     categoria_id: Optional[int] = None
+    data_compra: Optional[str] = None  # só despesas
 
 
 class EdicaoLancamento(BaseModel):
@@ -260,6 +264,7 @@ class EdicaoLancamento(BaseModel):
     valor: Optional[Valor] = None
     recorrente: Optional[bool] = None
     categoria_id: Optional[int] = None
+    data_compra: Optional[str] = None  # só despesas; "" ou null tira a data
 
 
 class Recolocar(BaseModel):
@@ -275,14 +280,15 @@ def lancamentos(fin: Fin, tabela: Tabela, mes: str = ""):
 @app.post("/api/lancamentos/{tabela}")
 def adicionar_lancamento(fin: Fin, tabela: Tabela, dados: NovoLancamento):
     id_ = fin.adicionar_lancamento(tabela, dados.descricao, dados.valor, dados.mes or None,
-                                   recorrente=dados.recorrente, categoria_id=dados.categoria_id)
+                                   recorrente=dados.recorrente, categoria_id=dados.categoria_id,
+                                   data_compra=(dados.data_compra or None) if tabela == "despesas" else None)
     return {"id": id_}
 
 
 @app.patch("/api/lancamentos/{tabela}/{id_}")
 def editar_lancamento(fin: Fin, tabela: Tabela, id_: int, dados: EdicaoLancamento):
     campos = dados.model_dump(exclude_unset=True)
-    if tabela == "receitas":  # receitas não têm recorrente nem categoria
+    if tabela == "receitas":  # receitas não têm recorrente, categoria nem data da compra
         campos = {k: v for k, v in campos.items() if k in ("descricao", "valor")}
     return fin.editar_lancamento(tabela, id_, **campos)
 

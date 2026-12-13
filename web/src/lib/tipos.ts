@@ -36,6 +36,7 @@ export interface Compra {
   recorrente: number
   categoria_id: number | null
   data_lancamento: string | null
+  data_compra?: string | null
 }
 
 export interface Lancamento {
@@ -46,6 +47,7 @@ export interface Lancamento {
   recorrente?: number
   categoria_id?: number | null
   data_lancamento: string | null
+  data_compra?: string | null
 }
 
 export interface ConfigDizimo {

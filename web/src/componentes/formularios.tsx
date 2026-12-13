@@ -16,6 +16,13 @@ function SeletorCategoria({ id, valor, mudar }: { id: string; valor: string; mud
 }
 
 /** Nova compra (compra = undefined) ou edição de uma existente. */
+/** Só manda data_compra quando ela mudou: assim salvar sem mexer na data funciona mesmo sem o
+ * script 10 no Supabase. Vazio numa edição tira a data. */
+function campoDataCompra(nova: string, antes: string | null | undefined): { data_compra?: string | null } {
+  if (nova === (antes ?? '')) return {}
+  return { data_compra: nova || null }
+}
+
 export function FormCompra({ aberto, fechar, compra }: { aberto: boolean; fechar: () => void; compra?: Compra }) {
   return (
     <Modal titulo={compra ? 'Editar compra' : 'Nova compra no cartão'} aberto={aberto} fechar={fechar}>
@@ -33,11 +40,13 @@ function CamposCompra({ compra, fechar }: { compra?: Compra; fechar: () => void 
   const [pessoa, setPessoa] = useState(compra && compra.pessoa !== '.' ? compra.pessoa : '')
   const [categoria, setCategoria] = useState(compra?.categoria_id ? String(compra.categoria_id) : '')
   const [recorrente, setRecorrente] = useState(Boolean(compra?.recorrente))
+  const [dataCompra, setDataCompra] = useState(compra?.data_compra ?? '')
 
   const enviar = async () => {
     const dados = {
       cartao, item, valor_parcela: valor, parcelas: parcelas.trim() || '1/1', pessoa: pessoa.trim() || '.',
       recorrente, categoria_id: categoria ? Number(categoria) : null,
+      ...campoDataCompra(dataCompra, compra?.data_compra),
     }
     if (compra) {
       await patch(`/api/compras/${compra.id}`, dados)
@@ -87,6 +96,9 @@ function CamposCompra({ compra, fechar }: { compra?: Compra; fechar: () => void 
         </>
       )}</Campo>
       <Campo rotulo="Categoria">{(id) => <SeletorCategoria id={id} valor={categoria} mudar={setCategoria} />}</Campo>
+      <Campo rotulo="Data da compra" dica="Dia em que a compra foi feita. Vazio = sem data.">{(id) => (
+        <input id={id} type="date" value={dataCompra} onChange={(e) => setDataCompra(e.target.value)} />
+      )}</Campo>
       <label className="marcar">
         <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
         Recorrente: continua no próximo mês sem avançar parcela
@@ -115,12 +127,14 @@ function CamposLancamento({ tabela, lancamento, fechar }: { tabela: Tabela; lanc
   const [valor, setValor] = useState(valorCampo(lancamento?.valor))
   const [categoria, setCategoria] = useState(lancamento?.categoria_id ? String(lancamento.categoria_id) : '')
   const [recorrente, setRecorrente] = useState(Boolean(lancamento?.recorrente))
+  const [dataCompra, setDataCompra] = useState(lancamento?.data_compra ?? '')
   const despesa = tabela === 'despesas'
   const singular = despesa ? 'Despesa' : 'Receita'
 
   const enviar = async () => {
     const dados = despesa
-      ? { descricao, valor, recorrente, categoria_id: categoria ? Number(categoria) : null }
+      ? { descricao, valor, recorrente, categoria_id: categoria ? Number(categoria) : null,
+          ...campoDataCompra(dataCompra, lancamento?.data_compra) }
       : { descricao, valor }
     if (lancamento) await patch(`/api/lancamentos/${tabela}/${lancamento.id}`, dados)
     else await post(`/api/lancamentos/${tabela}`, { ...dados, mes })
@@ -152,6 +166,9 @@ function CamposLancamento({ tabela, lancamento, fechar }: { tabela: Tabela; lanc
       {despesa && (
         <>
           <Campo rotulo="Categoria">{(id) => <SeletorCategoria id={id} valor={categoria} mudar={setCategoria} />}</Campo>
+          <Campo rotulo="Data" dica="Dia do débito ou Pix. Vazio = sem data.">{(id) => (
+            <input id={id} type="date" value={dataCompra} onChange={(e) => setDataCompra(e.target.value)} />
+          )}</Campo>
           <label className="marcar">
             <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
             Recorrente: permanece no próximo mês

@@ -118,14 +118,16 @@ def definir_categoria(tabela: str, id: int, categoria: str) -> dict:
 
 @mcp.tool()
 def listar_compras(cartao: str = "", mes: str = "") -> list[dict]:
-    """Lista as compras de cartão do mês. cartao: nome de um cartão cadastrado (vazio = todos)."""
+    """Lista as compras de cartão do mês. cartao: nome de um cartão cadastrado (vazio = todos).
+    Cada compra traz data_compra (dia em que foi feita, AAAA-MM-DD, ou vazio) e
+    data_lancamento (dia em que entrou no app)."""
     return fin().listar_compras(cartao or None, mes or None)
 
 
 @mcp.tool()
 def lancar_compra(cartao: str, item: str, valor_parcela: str,
                   parcelas: str = "", mes: str = "", pessoa: str = ".",
-                  recorrente: bool = False, categoria: str = "") -> dict:
+                  recorrente: bool = False, categoria: str = "", data_compra: str = "") -> dict:
     """Lança uma compra no cartão.
     cartao: nome de um cartão cadastrado (use listar_cartoes). valor_parcela: ex. 'R$ 63,19'.
     parcelas: ex. '3/12'. Vazio = à vista.
@@ -133,27 +135,32 @@ def lancar_compra(cartao: str, item: str, valor_parcela: str,
     empréstimo dessa pessoa. Vazio ou '.' = compra sua.
     recorrente=True quando o item continua no mês seguinte depois da virada.
     categoria: nome de uma categoria cadastrada (use listar_categorias). Vazio = sem categoria.
+    data_compra: dia em que a compra foi feita, ex. '11/12/2026' ou '2026-12-11'. Vazio = sem data.
     O mês precisa estar aberto."""
     id_ = fin().lancar_compra(cartao, item, valor_parcela, parcelas=parcelas or "1/1",
                              mes=mes or None, pessoa=pessoa,
-                             recorrente=recorrente, categoria_id=_id_da_categoria(categoria))
+                             recorrente=recorrente, categoria_id=_id_da_categoria(categoria),
+                             data_compra=data_compra or None)
     return {"ok": True, "id": id_}
 
 
 @mcp.tool()
 def editar_compra(id: int, cartao: str = "", item: str = "", parcelas: str = "",
                   valor_parcela: str = "", pessoa: str = "", recorrente: bool | None = None,
-                  categoria: str = "") -> dict:
+                  categoria: str = "", data_compra: str = "") -> dict:
     """Corrige uma compra de cartão que já existe, sem apagar nem recriar: o id, o mês e a
     data de lançamento continuam os mesmos. Passe só o que muda; campo vazio fica como está.
     id: veja em listar_compras. valor_parcela: ex. 'R$ 63,19'. parcelas: ex. '4/12' ('1/1' = à vista).
     pessoa: nome de quem deve (vira empréstimo) ou '.' para a compra voltar a ser sua.
     recorrente: True ou False (omitido = não muda).
     categoria: nome de uma categoria cadastrada; para tirar a categoria, use definir_categoria.
+    data_compra: dia em que a compra foi feita, ex. '11/12/2026'; '-' tira a data.
     Confirme com o usuário qual compra é antes de editar."""
     campos = {chave: valor for chave, valor in (
         ("cartao", cartao), ("item", item), ("parcelas", parcelas),
         ("valor_parcela", valor_parcela), ("pessoa", pessoa)) if str(valor).strip()}
+    if data_compra.strip():
+        campos["data_compra"] = None if data_compra.strip() == "-" else data_compra
     if recorrente is not None:
         campos["recorrente"] = recorrente
     if categoria:
@@ -176,31 +183,39 @@ def apagar_compra(id: int) -> dict:
 
 @mcp.tool()
 def listar_lancamentos(tabela: str, mes: str = "") -> list[dict]:
-    """Lista receitas ou despesas do mês. tabela: 'receitas' ou 'despesas'."""
+    """Lista receitas ou despesas do mês. tabela: 'receitas' ou 'despesas'.
+    Despesas trazem data_compra (dia do débito ou Pix, AAAA-MM-DD, ou vazio)."""
     return fin().listar_lancamentos(tabela, mes or None)
 
 
 @mcp.tool()
 def adicionar_lancamento(tabela: str, descricao: str, valor: str, mes: str = "",
-                         recorrente: bool = False, categoria: str = "") -> dict:
+                         recorrente: bool = False, categoria: str = "", data_compra: str = "") -> dict:
     """Adiciona uma receita ou despesa. tabela: 'receitas' ou 'despesas'.
-    recorrente=True (só despesas) faz o item continuar no mês seguinte depois da virada."""
+    recorrente=True (só despesas) faz o item continuar no mês seguinte depois da virada.
+    data_compra (só despesas): dia do débito ou Pix, ex. '11/12/2026'. Vazio = sem data."""
     return {"ok": True, "id": fin().adicionar_lancamento(tabela, descricao, valor, mes or None,
                                                         recorrente=recorrente,
-                                                        categoria_id=_id_da_categoria(categoria))}
+                                                        categoria_id=_id_da_categoria(categoria),
+                                                        data_compra=data_compra or None)}
 
 
 @mcp.tool()
 def editar_lancamento(tabela: str, id: int, descricao: str = "", valor: str = "",
-                      recorrente: bool | None = None, categoria: str = "") -> dict:
+                      recorrente: bool | None = None, categoria: str = "",
+                      data_compra: str = "") -> dict:
     """Corrige uma receita ou despesa que já existe, sem apagar nem recriar: o id, o mês e a
     data de lançamento continuam os mesmos. Passe só o que muda; campo vazio fica como está.
     tabela: 'receitas' ou 'despesas'. id: veja em listar_lancamentos. valor: ex. 'R$ 1.200,00'.
-    recorrente e categoria valem só para despesas (receitas não têm). recorrente omitido = não muda.
+    recorrente, categoria e data_compra valem só para despesas (receitas não têm). recorrente
+    omitido = não muda.
     categoria: nome de uma categoria cadastrada; para tirar a categoria, use definir_categoria.
+    data_compra: dia do débito ou Pix, ex. '11/12/2026'; '-' tira a data.
     Confirme com o usuário qual lançamento é antes de editar."""
     campos = {chave: valor_ for chave, valor_ in (("descricao", descricao), ("valor", valor))
               if str(valor_).strip()}
+    if data_compra.strip():
+        campos["data_compra"] = None if data_compra.strip() == "-" else data_compra
     if recorrente is not None:
         campos["recorrente"] = recorrente
     if categoria:
