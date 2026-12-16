@@ -106,6 +106,25 @@ def test_ayla_lanca_edita_e_lista_a_data_da_compra(app):
     assert app.obter_compra(sem["id"])["data_compra"] is None
 
 
+def test_ayla_lanca_edita_e_lista_o_pluggy_id(app):
+    cartao = app.listar_cartoes()[0]["nome"]
+    r = servidor.lancar_compra(cartao, "Lindt teste", "R$ 62,99", data_compra="12/12/2026",
+                               pluggy_id="tx-lindt")
+    assert r["ok"]
+    compra = next(c for c in servidor.listar_compras() if c["id"] == r["id"])
+    assert compra["pluggy_id"] == "tx-lindt"
+    e = servidor.editar_compra(r["id"], pluggy_id="tx-lindt-2")["compra"]
+    assert e["pluggy_id"] == "tx-lindt-2" and e["data_compra"] == "2026-12-12"
+    assert servidor.editar_compra(r["id"], pluggy_id="-")["compra"]["pluggy_id"] is None
+    sem = servidor.lancar_compra(cartao, "Sem código teste", "R$ 5,00")
+    assert app.obter_compra(sem["id"])["pluggy_id"] is None
+    rec = servidor.adicionar_lancamento("receitas", "Pix recebido teste", "R$ 75,00", pluggy_id="tx-pix")
+    assert any(x["id"] == rec["id"] and x["pluggy_id"] == "tx-pix"
+               for x in servidor.listar_lancamentos("receitas"))
+    d = servidor.adicionar_lancamento("despesas", "Pix enviado teste", "R$ 10,00", pluggy_id="tx-d")
+    assert servidor.editar_lancamento("despesas", d["id"], pluggy_id="-")["lancamento"]["pluggy_id"] is None
+
+
 def test_ayla_data_da_compra_nas_despesas(app):
     r = servidor.adicionar_lancamento("despesas", "Pix padaria teste", "R$ 15,00", data_compra="09/12/2026")
     assert app.obter_lancamento("despesas", r["id"])["data_compra"] == "2026-12-09"

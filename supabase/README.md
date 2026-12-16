@@ -14,6 +14,7 @@ Rode os scripts de `migracoes/` no SQL Editor do Supabase, **na ordem**:
 | `08_backups_web.sql` | Cria a tabela das cópias de segurança da versão web (antes da virada e antes de restaurar) | Uma vez, antes de usar o site. Sem ele, o site não deixa virar o mês |
 | `09_pessoa_nas_caixinhas.sql` | Guarda quem colocou ou retirou dinheiro de uma caixinha | Uma vez, depois do 07. Sem ele, só não dá para informar a pessoa |
 | `10_data_compra.sql` | Adiciona a data em que cada compra (e despesa de débito ou Pix) foi feita | Uma vez, antes de usar a versão com "Data da compra". Sem ele, só não dá para gravar a data |
+| `11_pluggy_id.sql` | Guarda o código da transação no Pluggy em compras, receitas e despesas (a checagem diária usa para saber o que já foi lançado) | Uma vez, antes de usar a versão com `pluggy_id`. Sem ele, só não dá para gravar o código |
 
 Scripts novos que ainda não foram rodados ficam listados em `PENDENTES.md`.
 

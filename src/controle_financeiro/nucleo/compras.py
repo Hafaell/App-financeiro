@@ -2,9 +2,9 @@
 import re
 from datetime import date
 
-from controle_financeiro.nucleo.utilidades import data_compra as ler_data, dinheiro
+from controle_financeiro.nucleo.utilidades import data_compra as ler_data, dinheiro, pluggy_id as ler_pluggy
 
-_MANTER = object()  # em atualizar: data da compra não informada, fica como está
+_MANTER = object()  # em atualizar: data da compra ou código do Pluggy não informado, fica como está
 
 
 class Compras:
@@ -26,9 +26,11 @@ class Compras:
         return linhas[0] if linhas else None
 
     def lancar(self, cartao, item, valor_parcela, parcelas="1/1", mes=None,
-               pessoa=".", recorrente=False, categoria_id=None, data_compra=None) -> int:
+               pessoa=".", recorrente=False, categoria_id=None, data_compra=None,
+               pluggy_id=None) -> int:
         """data_compra: dia em que a compra foi feita (vazio = sem data). data_lancamento é
-        sempre o dia de hoje, em que a compra entrou no app."""
+        sempre o dia de hoje, em que a compra entrou no app. pluggy_id: código da transação no
+        Pluggy (vazio = sem código); pode repetir em mais de uma compra (parcelada ou dividida)."""
         m = self.meses.interpretar(mes)
         self.meses.exigir(m)
         dados = self._validar(cartao, item, parcelas, valor_parcela, pessoa,
@@ -40,19 +42,26 @@ class Compras:
         if data:  # só cita a coluna quando precisa: sem o script 10 o resto continua funcionando
             colunas.append("data_compra")
             valores.append(data)
+        codigo = ler_pluggy(pluggy_id)
+        if codigo:  # idem, sem o script 11
+            colunas.append("pluggy_id")
+            valores.append(codigo)
         id_, _ = self.banco.gravar(
             f"INSERT INTO compras ({', '.join(colunas)}) VALUES ({','.join('?' * len(colunas))})",
             tuple(valores))
         return id_
 
     def atualizar(self, id_, cartao, item, parcelas, valor_parcela, pessoa=".",
-                  recorrente=False, categoria_id=None, data_compra=_MANTER) -> bool:
-        """data_compra omitida = não muda; vazia = tira a data."""
+                  recorrente=False, categoria_id=None, data_compra=_MANTER,
+                  pluggy_id=_MANTER) -> bool:
+        """data_compra e pluggy_id omitidos = não mudam; vazios = tiram o valor."""
         dados = self._validar(cartao, item, parcelas, valor_parcela, pessoa,
                               recorrente, categoria_id)
         extra, valor_extra = "", ()
         if data_compra is not _MANTER:
             extra, valor_extra = ", data_compra = ?", (ler_data(data_compra),)
+        if pluggy_id is not _MANTER:
+            extra, valor_extra = extra + ", pluggy_id = ?", valor_extra + (ler_pluggy(pluggy_id),)
         _, n = self.banco.gravar(
             "UPDATE compras SET cartao = ?, item = ?, parcelas = ?, valor_parcela = ?, "
             "emprestimo = ?, pessoa = ?, valor_real = ?, recorrente = ?, categoria_id = ?"
@@ -63,11 +72,12 @@ class Compras:
         return True
 
     CAMPOS_EDITAVEIS = ("cartao", "item", "parcelas", "valor_parcela", "pessoa", "recorrente",
-                        "categoria_id", "data_compra")
+                        "categoria_id", "data_compra", "pluggy_id")
 
     def editar(self, id_, **campos) -> dict:
         """Muda só os campos informados de uma compra que já existe (os outros ficam como estão).
-        Mantém o id, o mês e a data de lançamento (data_compra pode mudar). Devolve a compra como ficou."""
+        Mantém o id, o mês e a data de lançamento (data_compra e pluggy_id podem mudar). Devolve a
+        compra como ficou."""
         desconhecidos = set(campos) - set(self.CAMPOS_EDITAVEIS)
         if desconhecidos:
             raise ValueError(f"Campo que não pode ser editado: {', '.join(sorted(desconhecidos))}.")
@@ -76,7 +86,7 @@ class Compras:
             raise ValueError("Compra não encontrada.")
         novos = {k: atual.get(k) for k in self.CAMPOS_EDITAVEIS}
         novos.update(campos)
-        extra = {"data_compra": campos["data_compra"]} if "data_compra" in campos else {}
+        extra = {k: campos[k] for k in ("data_compra", "pluggy_id") if k in campos}
         self.atualizar(id_, novos["cartao"], novos["item"], novos["parcelas"], novos["valor_parcela"],
                        pessoa=novos["pessoa"], recorrente=novos["recorrente"],
                        categoria_id=novos["categoria_id"], **extra)

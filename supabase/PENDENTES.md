@@ -8,7 +8,7 @@ Rode na ordem da lista e, depois de rodar, mova a linha para "Aplicados".
 
 | Data | Script | O que faz | Como conferir |
 |---|---|---|---|
-| (nenhum) | | | |
+| 2026-12-16 | `11_pluggy_id.sql` | Coluna `pluggy_id` em compras, receitas e despesas | `select pluggy_id from receitas limit 1;` roda sem erro |
 
 ## Aplicados
 

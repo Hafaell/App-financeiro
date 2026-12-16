@@ -162,9 +162,9 @@ class Financas:
         return self.lancamentos.obter(tabela, id_)
 
     def adicionar_lancamento(self, tabela, descricao, valor, mes=None, recorrente=False,
-                             categoria_id=None, data_compra=None):
+                             categoria_id=None, data_compra=None, pluggy_id=None):
         novo = self.lancamentos.adicionar(tabela, descricao, valor, mes, recorrente, categoria_id,
-                                          data_compra=data_compra)
+                                          data_compra=data_compra, pluggy_id=pluggy_id)
         self._sinc_dizimo(mes)
         return novo
 

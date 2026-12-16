@@ -108,3 +108,17 @@ def data_compra(valor):
         return date(ano, mes, dia).isoformat()
     except ValueError:
         raise ValueError(f"A data '{texto}' não existe.") from None
+
+
+def pluggy_id(valor):
+    """Código da transação no Pluggy (o campo "id" de pluggy_transacoes). Serve para a checagem
+    saber o que já foi lançado. Vazio ou None = sem código (devolve None). Uma compra parcelada
+    ou dividida entre pessoas pode repetir o mesmo código em mais de uma linha."""
+    if valor is None:
+        return None
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    if len(texto) > 100 or any(ch.isspace() for ch in texto):
+        raise ValueError(f"Código do Pluggy inválido: '{texto[:40]}'.")
+    return texto

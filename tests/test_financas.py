@@ -485,3 +485,108 @@ def test_desfazer_exclusao_mantem_a_data_da_compra():
     app.apagar_compra(id_)
     app.recolocar("compras", linha)
     assert app.obter_compra(id_)["data_compra"] == "2026-12-11"
+
+
+# ----- código do Pluggy (para a checagem saber o que já foi lançado) -----
+
+def test_pluggy_id_grava_lista_e_pode_repetir_em_compra_dividida():
+    import uuid
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    codigo = str(uuid.uuid4())
+    meu = app.lancar_compra(cartao, "Goldko meu", "R$ 69,95", pluggy_id=codigo)
+    avo = app.lancar_compra(cartao, "Goldko avô", "R$ 69,95", pessoa="Avô", pluggy_id=f"  {codigo} ")
+    sem = app.lancar_compra(cartao, "Sem código", "R$ 5,00")
+    assert app.obter_compra(meu)["pluggy_id"] == codigo
+    assert app.obter_compra(avo)["pluggy_id"] == codigo  # mesmo código em duas linhas
+    assert app.obter_compra(sem)["pluggy_id"] is None
+    assert {c["id"] for c in app.listar_compras() if c["pluggy_id"] == codigo} == {meu, avo}
+
+
+def test_pluggy_id_invalido_nao_grava_nada():
+    import pytest
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    antes = len(app.listar_compras())
+    for errado in ("com espaço", "x" * 101):
+        with pytest.raises(ValueError):
+            app.lancar_compra(cartao, "Errada", "R$ 1,00", pluggy_id=errado)
+    assert len(app.listar_compras()) == antes
+
+
+def test_editar_pluggy_id_muda_so_o_codigo_e_vazio_tira():
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Mercado código", "R$ 80,00", data_compra="11/12/2026")
+    antes = app.obter_compra(id_)
+    depois = app.editar_compra(id_, pluggy_id="abc-123")
+    assert depois["pluggy_id"] == "abc-123"
+    for campo in ("item", "valor_parcela", "data_lancamento", "data_compra", "mes"):
+        assert depois[campo] == antes[campo]
+    assert app.editar_compra(id_, valor_parcela="R$ 70,00")["pluggy_id"] == "abc-123"
+    assert app.editar_compra(id_, data_compra="2026-12-10")["pluggy_id"] == "abc-123"
+    assert app.editar_compra(id_, pluggy_id=None)["pluggy_id"] is None
+
+
+def test_pluggy_id_em_receitas_e_despesas():
+    app = _app()
+    did = app.adicionar_lancamento("despesas", "Pix padaria código", "R$ 15,00",
+                                   data_compra="09/12/2026", pluggy_id="d-1")
+    rid = app.adicionar_lancamento("receitas", "Pix Edmilson código", "R$ 75,00", pluggy_id="r-1")
+    assert app.obter_lancamento("despesas", did)["pluggy_id"] == "d-1"
+    assert app.obter_lancamento("receitas", rid)["pluggy_id"] == "r-1"
+    assert any(r["id"] == rid and r["pluggy_id"] == "r-1" for r in app.listar_lancamentos("receitas"))
+    assert app.editar_lancamento("despesas", did, valor="R$ 16,00")["pluggy_id"] == "d-1"
+    assert app.editar_lancamento("receitas", rid, valor="R$ 76,00")["pluggy_id"] == "r-1"
+    assert app.editar_lancamento("receitas", rid, pluggy_id="r-2")["pluggy_id"] == "r-2"
+    editada = app.editar_lancamento("despesas", did, pluggy_id="")
+    assert editada["pluggy_id"] is None and editada["data_compra"] == "2026-12-09"
+
+
+def test_sem_pluggy_id_o_sql_nem_cita_a_coluna():
+    """Sem o script 11 no Supabase a coluna não existe lá: quem não informa o código continua funcionando."""
+    app = _app()
+    comandos = []
+    gravar = app.banco.gravar
+
+    def anotar(sql, args=()):
+        comandos.append(sql)
+        return gravar(sql, args)
+
+    app.banco.gravar = anotar
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Sem coluna pluggy", "R$ 5,00")
+    app.editar_compra(id_, valor_parcela="R$ 6,00")
+    did = app.adicionar_lancamento("despesas", "Sem coluna pluggy", "R$ 5,00")
+    app.editar_lancamento("despesas", did, valor="R$ 6,00")
+    rid = app.adicionar_lancamento("receitas", "Sem coluna pluggy", "R$ 5,00")
+    app.editar_lancamento("receitas", rid, valor="R$ 6,00")
+    assert comandos and not any("pluggy_id" in sql for sql in comandos)
+
+
+def test_virada_leva_o_pluggy_id_da_parcela_e_nao_da_assinatura_nem_da_receita(tmp_path):
+    import uuid
+    app = Financas(criar_banco("teste"), pasta_backups=tmp_path)
+    marca = uuid.uuid4().hex[:6]
+    cartao = app.listar_cartoes()[0]["nome"]
+    app.lancar_compra(cartao, f"Hering {marca}", "R$ 76,66", parcelas="1/3", pluggy_id="p-parcela")
+    app.lancar_compra(cartao, f"Streaming {marca}", "R$ 20,00", recorrente=True, pluggy_id="p-assin")
+    app.adicionar_lancamento("despesas", f"Dentista (1/3) {marca}", "R$ 20,00", pluggy_id="p-desp")
+    app.adicionar_lancamento("receitas", f"Salário {marca}", "R$ 30,00", pluggy_id="p-rec")
+    novo = app.virar_mes()["novo"]
+    compras = _compras_do(app, novo, marca)
+    assert compras["Hering"]["pluggy_id"] == "p-parcela"
+    assert compras["Streaming"]["pluggy_id"] is None
+    assert _despesas_do(app, novo, marca)["Dentista (2/3)"]["pluggy_id"] == "p-desp"
+    receita = next(r for r in app.listar_lancamentos("receitas", novo) if marca in r["descricao"])
+    assert receita["pluggy_id"] is None
+
+
+def test_desfazer_exclusao_mantem_o_pluggy_id():
+    app = _app()
+    cartao = app.listar_cartoes()[0]["nome"]
+    id_ = app.lancar_compra(cartao, "Desfazer código", "R$ 9,00", pluggy_id="p-desfazer")
+    linha = app.obter_compra(id_)
+    app.apagar_compra(id_)
+    app.recolocar("compras", linha)
+    assert app.obter_compra(id_)["pluggy_id"] == "p-desfazer"

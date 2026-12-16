@@ -157,7 +157,7 @@ class Ferramentas:
                 colunas = sorted((c for c in linhas[0] if c in atuais), key=lambda c: c != "id")
                 for coluna in COLUNAS_NOVAS.get(tabela, ()):
                     if coluna in colunas and not any(l.get(coluna) for l in linhas):
-                        colunas.remove(coluna)  # funciona mesmo sem o script 09 ou 10 no Supabase
+                        colunas.remove(coluna)  # funciona mesmo sem o script 09, 10 ou 11 no Supabase
                 marcas = "(" + ",".join("?" * len(colunas)) + ")"
                 for i in range(0, len(linhas), LOTE):
                     parte = linhas[i:i + LOTE]
@@ -174,7 +174,7 @@ class Ferramentas:
         atuais = self._colunas(tabela)
         colunas = sorted((c for c in linha if c in atuais
                           and not (c in COLUNAS_NOVAS.get(tabela, ()) and linha[c] in (None, ""))),
-                         key=lambda c: c != "id")  # coluna nova vazia fica de fora (script 10)
+                         key=lambda c: c != "id")  # coluna nova vazia fica de fora (scripts 10 e 11)
         self.banco.gravar(f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES "
                           f"({','.join('?' * len(colunas))})", [linha[c] for c in colunas])
 
@@ -186,8 +186,8 @@ MOTIVOS = {"antes-da-virada": "Antes da virada de", "antes-de-restaurar": "Antes
 TABELAS_DESFAZER = ("compras", "receitas", "despesas")
 # Colunas que dependem de um script novo no Supabase: quando vazias, ficam fora do INSERT, para
 # restaurar e desfazer funcionarem mesmo sem o script rodado.
-COLUNAS_NOVAS = {"movimentos_caixinha": ("pessoa",), "compras": ("data_compra",),
-                 "despesas": ("data_compra",)}
+COLUNAS_NOVAS = {"movimentos_caixinha": ("pessoa",), "compras": ("data_compra", "pluggy_id"),
+                 "despesas": ("data_compra", "pluggy_id"), "receitas": ("pluggy_id",)}
 LOTE = 200  # linhas por comando INSERT ao regravar
 
 

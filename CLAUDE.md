@@ -16,6 +16,7 @@ Os mesmos dados são usados pelo site (`web/` + API) e pelo Claude, via servidor
 - **Empréstimo:** compra com `pessoa` preenchida. `pessoa` vazia ou "." é do próprio Rafael ("meu cartão"). **Pagamento** é o que a pessoa devolveu e abate o "em aberto".
 - **Recorrente:** continua no mês seguinte sem avançar parcela. Não é empréstimo.
 - **Data da compra (`data_compra`):** dia em que a compra (ou a despesa de débito/Pix) foi feita, opcional; `data_lancamento` é o dia em que entrou no app. Coluna do script `10_data_compra.sql`: quando vazia, fica fora dos INSERT/UPDATE, para o app funcionar sem o script. Na virada, parcela leva a data; recorrente vai sem.
+- **Código do Pluggy (`pluggy_id`):** id da transação no Pluggy em compras, receitas e despesas, opcional e oculto no site; a checagem diária cruza por ele para mostrar só o que falta lançar. Pode repetir (parcelada, ou compra dividida entre pessoas). Script `11_pluggy_id.sql`, com a mesma regra da data: vazio fica fora do SQL. Na virada, parcela leva o código; recorrente e receitas vão sem.
 - **Categorias:** só compras e despesas têm; receitas não. Podem ter orçamento mensal. Não crie categoria sem o usuário pedir.
 - **Mês aberto:** só ele recebe lançamentos. Mês vazio = mês atual (o aberto mais recente).
 - **Virada:** abre o mês seguinte copiando o atual. Recorrentes ficam, parcelas x<y avançam, x=y e à vista saem, receitas são copiadas, caixinhas não mudam. Antes salva uma cópia de todos os dados; se ela falhar, não vira.

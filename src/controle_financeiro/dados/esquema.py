@@ -17,14 +17,16 @@ TABELAS = [
         recorrente INTEGER NOT NULL DEFAULT 0,
         categoria_id {INT},
         data_lancamento TEXT,
-        data_compra TEXT
+        data_compra TEXT,
+        pluggy_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS receitas (
         id {ID},
         mes TEXT NOT NULL,
         descricao TEXT NOT NULL,
         valor {REAL} NOT NULL,
-        data_lancamento TEXT
+        data_lancamento TEXT,
+        pluggy_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS despesas (
         id {ID},
@@ -34,7 +36,8 @@ TABELAS = [
         recorrente INTEGER NOT NULL DEFAULT 0,
         categoria_id {INT},
         data_lancamento TEXT,
-        data_compra TEXT
+        data_compra TEXT,
+        pluggy_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS caixinhas (
         id {ID},

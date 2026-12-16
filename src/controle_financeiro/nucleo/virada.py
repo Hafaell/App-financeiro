@@ -29,11 +29,17 @@ def _data_seguinte(linha):
     return None if linha["recorrente"] else linha["data_compra"]
 
 
+def _pluggy_seguinte(linha):
+    """Código do Pluggy no mês seguinte: a parcela é da mesma transação, então leva o código.
+    Recorrente é uma cobrança nova a cada mês, com outro código no Pluggy, então vai sem."""
+    return None if linha["recorrente"] else linha["pluggy_id"]
+
+
 def _inserir(con, tabela, valores: dict):
-    """INSERT com as colunas informadas. data_compra vazia fica de fora, para a virada funcionar
-    mesmo sem o script 10 no Supabase."""
-    if valores.get("data_compra") is None:
-        valores = {k: v for k, v in valores.items() if k != "data_compra"}
+    """INSERT com as colunas informadas. data_compra e pluggy_id vazios ficam de fora, para a
+    virada funcionar mesmo sem os scripts 10 e 11 no Supabase."""
+    valores = {k: v for k, v in valores.items()
+               if not (k in ("data_compra", "pluggy_id") and v is None)}
     colunas = list(valores)
     con.execute(f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({','.join('?' * len(colunas))})",
                 tuple(valores.values()))
@@ -71,7 +77,7 @@ class Virada:
                     "valor_parcela": c["valor_parcela"], "emprestimo": c["emprestimo"],
                     "pessoa": c["pessoa"], "valor_real": c["valor_real"], "recorrente": c["recorrente"],
                     "categoria_id": c["categoria_id"], "data_lancamento": c["data_lancamento"],
-                    "data_compra": _data_seguinte(c)})
+                    "data_compra": _data_seguinte(c), "pluggy_id": _pluggy_seguinte(c)})
                 if nova != c["parcelas"]:
                     avancadas.append((c["item"], c["cartao"], nova))
 
@@ -85,9 +91,11 @@ class Virada:
                 _inserir(con, "despesas", {
                     "mes": novo, "descricao": desc, "valor": d["valor"],
                     "recorrente": int(bool(d["recorrente"])), "categoria_id": d["categoria_id"],
-                    "data_lancamento": d["data_lancamento"], "data_compra": _data_seguinte(d)})
+                    "data_lancamento": d["data_lancamento"], "data_compra": _data_seguinte(d),
+                    "pluggy_id": _pluggy_seguinte(d)})
 
             for r in con.execute("SELECT * FROM receitas WHERE mes = ?", (origem,)).fetchall():
+                # sem pluggy_id: a receita do mês novo é outra entrada, não a do Pluggy copiada
                 con.execute("INSERT INTO receitas (mes, descricao, valor, data_lancamento) VALUES (?,?,?,?)",
                             (novo, r["descricao"], r["valor"], r["data_lancamento"]))
         return {"origem": origem, "novo": novo, "avancadas": avancadas, "removidas": removidas}
