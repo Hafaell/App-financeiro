@@ -15,6 +15,7 @@ Rode os scripts de `migracoes/` no SQL Editor do Supabase, **na ordem**:
 | `09_pessoa_nas_caixinhas.sql` | Guarda quem colocou ou retirou dinheiro de uma caixinha | Uma vez, depois do 07. Sem ele, só não dá para informar a pessoa |
 | `10_data_compra.sql` | Adiciona a data em que cada compra (e despesa de débito ou Pix) foi feita | Uma vez, antes de usar a versão com "Data da compra". Sem ele, só não dá para gravar a data |
 | `11_pluggy_id.sql` | Guarda o código da transação no Pluggy em compras, receitas e despesas (a checagem diária usa para saber o que já foi lançado) | Uma vez, antes de usar a versão com `pluggy_id`. Sem ele, só não dá para gravar o código |
+| `12_capital_giro.sql` | Cria a tabela do capital de giro (aba própria, soma ao saldo, fora das receitas e do dízimo) | Uma vez; depois feche e abra o app. Sem ele, o app funciona, só sem a aba Capital de giro |
 
 Scripts novos que ainda não foram rodados ficam listados em `PENDENTES.md`.
 

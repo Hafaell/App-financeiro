@@ -8,7 +8,7 @@ Rode na ordem da lista e, depois de rodar, mova a linha para "Aplicados".
 
 | Data | Script | O que faz | Como conferir |
 |---|---|---|---|
-| (nenhum) | | | |
+| 2026-12-16 | `12_capital_giro.sql` | Cria a tabela `capital_giro` (aba Capital de giro) | A tabela `capital_giro` aparece no Table Editor; a aba salva sem erro |
 
 ## Aplicados
 

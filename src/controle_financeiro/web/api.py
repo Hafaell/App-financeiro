@@ -298,6 +298,52 @@ def apagar_lancamento(fin: Fin, tabela: Tabela, id_: int):
     return {"ok": True, "apagada": linha}
 
 
+# ----- capital de giro (aba própria; soma ao saldo, fora das receitas e do dízimo) -----
+
+class NovoCapitalGiro(BaseModel):
+    descricao: str
+    valor: Valor
+    mes: Optional[str] = None
+
+
+class EdicaoCapitalGiro(BaseModel):
+    descricao: Optional[str] = None
+    valor: Optional[Valor] = None
+
+
+class RecolocarCapitalGiro(BaseModel):
+    linha: dict[str, Any]
+
+
+@app.get("/api/capital-giro")
+def listar_capital_giro(fin: Fin, mes: str = ""):
+    return fin.listar_capital_giro(mes or None)
+
+
+@app.post("/api/capital-giro")
+def adicionar_capital_giro(fin: Fin, dados: NovoCapitalGiro):
+    return {"id": fin.adicionar_capital_giro(dados.descricao, dados.valor, dados.mes or None)}
+
+
+@app.patch("/api/capital-giro/{id_}")
+def editar_capital_giro(fin: Fin, id_: int, dados: EdicaoCapitalGiro):
+    return fin.editar_capital_giro(id_, **dados.model_dump(exclude_unset=True))
+
+
+@app.delete("/api/capital-giro/{id_}")
+def apagar_capital_giro(fin: Fin, id_: int):
+    linha = _existe(fin.obter_capital_giro(id_), "Lançamento não encontrado.")
+    fin.apagar_capital_giro(id_)
+    return {"ok": True, "apagada": linha}
+
+
+@app.post("/api/capital-giro/recolocar")
+def recolocar_capital_giro(fin: Fin, dados: RecolocarCapitalGiro):
+    """Desfaz a exclusão: grava a linha de novo, com o mesmo id."""
+    fin.recolocar_capital_giro(dados.linha)
+    return {"ok": True}
+
+
 class ApagarVarios(BaseModel):
     tabela: Literal["compras", "receitas", "despesas"]
     ids: list[int]

@@ -22,7 +22,7 @@ from controle_financeiro.nucleo.utilidades import mes_do_calendario, slug
 
 
 TABELAS_SINCRONIA = ("cartoes", "categorias", "rendas", "sessoes", "compras", "receitas",
-                     "despesas", "caixinhas", "pagamentos", "meta", "movimentos_caixinha")
+                     "despesas", "caixinhas", "pagamentos", "meta", "movimentos_caixinha", "capital_giro")
 INTERVALO_VERIFICACAO = 1.0  # segundos entre verificações de mudança no Supabase
 INTERVALO_TENTATIVA = 5.0    # segundos entre tentativas de reconectar, quando offline
 # Sem internet ou sessão expirada: o app segue com a cópia salva e avisa na tela

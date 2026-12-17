@@ -63,7 +63,9 @@ function Conteudo({ p }: { p: Painel }) {
         <div className="saldo-principal">
           <span className="saldo-rotulo">Saldo de {nomeMes(p.mes)}</span>
           <strong className={`saldo-valor${r.saldo < 0 ? ' negativo' : ''}`}>{brl(r.saldo)}</strong>
-          <span className="saldo-nota">Receitas, menos despesas e meu cartão</span>
+          <span className="saldo-nota">
+            {r.capital_giro > 0 ? 'Receitas e capital de giro, menos despesas e meu cartão' : 'Receitas, menos despesas e meu cartão'}
+          </span>
         </div>
         <div className="saldo-fluxo">
           <div className="fluxo-linha">

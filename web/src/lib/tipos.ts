@@ -50,6 +50,15 @@ export interface Lancamento {
   data_compra?: string | null
 }
 
+/** Capital de giro: aba própria, soma ao saldo; não é receita e não entra no dízimo. */
+export interface CapitalGiro {
+  id: number
+  mes: string
+  descricao: string
+  valor: number
+  data_lancamento: string | null
+}
+
 export interface ConfigDizimo {
   modo: 'automatico' | 'manual'
   base: 'receita' | 'valor'
@@ -67,6 +76,7 @@ export interface Resumo {
   cartoes_com_emprestimos_total: number
   receitas: number
   despesas_manuais: number
+  capital_giro: number
   saldo: number
   a_receber_de_pessoas: number
   renda: number | null

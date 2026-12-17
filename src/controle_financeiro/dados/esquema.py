@@ -28,6 +28,13 @@ TABELAS = [
         data_lancamento TEXT,
         pluggy_id TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS capital_giro (
+        id {ID},
+        mes TEXT NOT NULL,
+        descricao TEXT NOT NULL,
+        valor {REAL} NOT NULL,
+        data_lancamento TEXT
+    )""",
     """CREATE TABLE IF NOT EXISTS despesas (
         id {ID},
         mes TEXT NOT NULL,
@@ -103,11 +110,12 @@ TABELAS = [
 
 # Tabelas com coluna id (usadas para devolver o id de um lançamento novo)
 TABELAS_COM_ID = ("compras", "receitas", "despesas", "caixinhas", "pagamentos", "cartoes", "categorias",
-                  "movimentos_caixinha")
+                  "movimentos_caixinha", "capital_giro")
 
 # Tabelas que dependem de um script novo no Supabase. Enquanto o script não for rodado,
 # o app abre normalmente e só a função que usa a tabela fica desligada.
-TABELAS_OPCIONAIS = {"movimentos_caixinha": "07_historico_caixinhas.sql"}
+TABELAS_OPCIONAIS = {"movimentos_caixinha": "07_historico_caixinhas.sql",
+                     "capital_giro": "12_capital_giro.sql"}
 # Lida direto no Supabase (sem a cópia em memória); só a versão web usa.
 TABELA_BACKUPS = "backups"
 SCRIPT_BACKUPS = "08_backups_web.sql"

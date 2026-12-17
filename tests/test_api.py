@@ -337,3 +337,37 @@ def test_apagar_caixinha_leva_o_historico(cliente):
     assert cliente.get(f"/api/caixinhas/{ids['Sai']}/historico").json() == []
     assert len(cliente.get(f"/api/caixinhas/{ids['Fica']}/historico").json()) == 1
     assert cliente.delete(f"/api/caixinhas/{ids['Sai']}").status_code == 400
+
+
+def test_capital_giro_soma_no_saldo_sem_mexer_em_receitas_nem_dizimo(cliente):
+    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
+    antes = cliente.get("/api/painel").json()["resumo"]
+    dizimo_antes = cliente.get("/api/dizimo").json()["devido"]
+    id_ = cliente.post("/api/capital-giro", json={"descricao": "Reserva", "valor": 500}).json()["id"]
+    resumo = cliente.get("/api/painel").json()["resumo"]
+    assert resumo["capital_giro"] == 500
+    assert resumo["receitas"] == antes["receitas"] == 1000
+    assert resumo["saldo"] == antes["saldo"] + 500
+    assert cliente.get("/api/dizimo").json()["devido"] == dizimo_antes == 100  # 10% só das receitas
+    assert [x["descricao"] for x in cliente.get("/api/lancamentos/receitas").json()] == ["Salário"]
+
+    lista = cliente.get("/api/capital-giro").json()
+    assert [(x["descricao"], x["valor"]) for x in lista] == [("Reserva", 500)]
+    editada = cliente.patch(f"/api/capital-giro/{id_}", json={"valor": 300}).json()
+    assert editada["valor"] == 300 and editada["descricao"] == "Reserva"
+    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == antes["saldo"] + 300
+
+    apagada = cliente.delete(f"/api/capital-giro/{id_}").json()["apagada"]
+    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == antes["saldo"]
+    assert cliente.post("/api/capital-giro/recolocar", json={"linha": apagada}).json() == {"ok": True}
+    assert cliente.get("/api/capital-giro").json()[0]["id"] == id_
+    assert cliente.delete("/api/capital-giro/9999").status_code == 404
+
+
+def test_capital_giro_valida_e_nao_vai_para_o_mes_seguinte(cliente):
+    assert cliente.post("/api/capital-giro", json={"descricao": "", "valor": 10}).status_code == 400
+    assert cliente.post("/api/capital-giro", json={"descricao": "Zero", "valor": 0}).status_code == 400
+    cliente.post("/api/capital-giro", json={"descricao": "Reserva", "valor": 200})
+    cliente.post("/api/meses/virar")
+    assert cliente.get("/api/capital-giro").json() == []
+    assert cliente.get("/api/painel").json()["resumo"]["capital_giro"] == 0

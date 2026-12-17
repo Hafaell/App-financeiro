@@ -22,6 +22,8 @@ Os mesmos dados são usados pelo site (`web/` + API) e pelo Claude, via servidor
 - **Virada:** abre o mês seguinte copiando o atual. Recorrentes ficam, parcelas x<y avançam, x=y e à vista saem, receitas são copiadas, caixinhas não mudam. Antes salva uma cópia de todos os dados; se ela falhar, não vira.
 - **Dízimo** (`nucleo/dizimo.py`): despesa "Dízimo" mantida pelo sistema em cada mês aberto. Automático = 10% das receitas; manual = outro percentual ou valor. Configuração em `meta` (`dizimo_*`). A virada não a copia; a sincronização cria a do mês novo. Uma "DIZ." ou "Dízimo" lançada à mão é aproveitada.
 
+- **Capital de giro** (`nucleo/capital_giro.py`): aba própria, à parte das receitas; tabela `capital_giro` (script `12_capital_giro.sql`). Só guarda descrição e valor por mês. Soma ao saldo (`resumo["capital_giro"]`), **não** é receita, não entra no dízimo e não é copiado na virada. Não recrie reserva, meta, retirar/guardar nem registros em `meta`: foi removido assim de propósito.
+
 ## Comandos
 
 ```

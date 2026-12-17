@@ -25,6 +25,7 @@ class Resumo:
         renda = renda_linhas[0]["valor"] if renda_linhas else None
         receitas = round(self._soma("receitas", m), 2)
         despesas = round(self._soma("despesas", m), 2)
+        capital_giro = round(self._soma("capital_giro", m), 2)
         return {
             "mes": nome_mes(m),
             "cartoes": por_cartao,
@@ -32,7 +33,8 @@ class Resumo:
             "cartoes_com_emprestimos_total": com_total,
             "receitas": receitas,
             "despesas_manuais": despesas,
-            "saldo": round(receitas - despesas - meu_total, 2),
+            "capital_giro": capital_giro,  # à parte das receitas: soma ao saldo, não entra no dízimo
+            "saldo": round(receitas + capital_giro - despesas - meu_total, 2),
             "a_receber_de_pessoas": round(
                 sum(d["em_aberto"] for d in self.emprestimos.por_pessoa(m)), 2),
             "renda": renda,

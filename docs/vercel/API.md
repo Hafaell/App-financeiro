@@ -62,6 +62,11 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | POST | `/api/lancamentos/{tabela}` | `adicionar_lancamento(...)`; `data_compra` opcional, só despesas |
 | PATCH | `/api/lancamentos/{tabela}/{id}` | `editar_lancamento(tabela, id, **campos)` |
 | DELETE | `/api/lancamentos/{tabela}/{id}` | `apagar_lancamento(tabela, id)`; devolve `apagada` |
+| GET | `/api/capital-giro?mes=` | `listar_capital_giro(mes)` |
+| POST | `/api/capital-giro` | `adicionar_capital_giro(descricao, valor, mes)` |
+| PATCH | `/api/capital-giro/{id}` | `editar_capital_giro(id, **campos)` |
+| DELETE | `/api/capital-giro/{id}` | `apagar_capital_giro(id)`; devolve `apagada` |
+| POST | `/api/capital-giro/recolocar` | `recolocar_capital_giro(linha)`: desfaz a exclusão |
 | POST | `/api/apagar-varios` | `apagar_varios(tabela, ids)` (`tabela` = `compras`, `receitas` ou `despesas`); devolve `apagadas` |
 | POST | `/api/recolocar` | `recolocar(tabela, linha)` (desfazer exclusão, mesmo id) |
 

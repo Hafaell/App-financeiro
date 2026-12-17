@@ -13,8 +13,8 @@ from controle_financeiro.nucleo.utilidades import nome_mes
 MAGICO = b"CFBK1"  # identifica o arquivo de backup do Controle Financeiro
 MAGICO_AUTO = b"CFAUTO1"  # cópia automática (criptografada com a chave deste computador)
 TABELAS_BACKUP = ("cartoes", "categorias", "rendas", "sessoes", "compras", "receitas",
-                  "despesas", "caixinhas", "pagamentos", "movimentos_caixinha")
-TABELAS_NOVAS = ("movimentos_caixinha",)  # cópias feitas antes delas existirem não as trazem
+                  "despesas", "caixinhas", "pagamentos", "movimentos_caixinha", "capital_giro")
+TABELAS_NOVAS = ("movimentos_caixinha", "capital_giro")  # cópias feitas antes delas existirem não as trazem
 
 
 class Ferramentas:
@@ -180,7 +180,7 @@ class Ferramentas:
 
 
 # Ordem para apagar (quem aponta para outra tabela sai antes) e para regravar (ao contrário)
-ORDEM_APAGAR = ("movimentos_caixinha", "compras", "despesas", "receitas", "pagamentos", "caixinhas",
+ORDEM_APAGAR = ("movimentos_caixinha", "capital_giro", "compras", "despesas", "receitas", "pagamentos", "caixinhas",
                 "rendas", "sessoes", "categorias", "cartoes")
 MOTIVOS = {"antes-da-virada": "Antes da virada de", "antes-de-restaurar": "Antes de restaurar uma cópia"}
 TABELAS_DESFAZER = ("compras", "receitas", "despesas")

@@ -9,6 +9,7 @@ from controle_financeiro.config import PASTA
 from controle_financeiro.nucleo import pluggy
 from controle_financeiro.dados.banco import criar_banco
 from controle_financeiro.nucleo.caixinhas import Caixinhas
+from controle_financeiro.nucleo.capital_giro import CapitalGiro
 from controle_financeiro.nucleo.dizimo import Dizimo
 from controle_financeiro.nucleo.copias import CopiasEmPasta, CopiasNoBanco
 from controle_financeiro.nucleo.ferramentas import Ferramentas
@@ -34,6 +35,7 @@ class Financas:
         self.cartoes = Cartoes(banco)
         self.compras = Compras(banco, self.meses, self.cartoes)
         self.lancamentos = Lancamentos(banco, self.meses)
+        self.capital_giro = CapitalGiro(banco, self.meses)
         self.emprestimos = Emprestimos(banco, self.meses)
         self.caixinhas = Caixinhas(banco, self.meses)
         self.categorias = Categorias(banco, self.meses)
@@ -193,6 +195,25 @@ class Financas:
                 con.execute(f"DELETE FROM {tabela} WHERE id IN ({marcas})", ids)
             self._sinc_dizimo(*{a.get("mes") for a in apagadas})
         return apagadas
+
+    # ----- capital de giro (à parte das receitas) -----
+    def listar_capital_giro(self, mes=None):
+        return self.capital_giro.listar(mes)
+
+    def obter_capital_giro(self, id_):
+        return self.capital_giro.obter(id_)
+
+    def adicionar_capital_giro(self, descricao, valor, mes=None):
+        return self.capital_giro.adicionar(descricao, valor, mes)
+
+    def editar_capital_giro(self, id_, **campos):
+        return self.capital_giro.editar(id_, **campos)
+
+    def apagar_capital_giro(self, id_):
+        return self.capital_giro.apagar(id_)
+
+    def recolocar_capital_giro(self, linha):
+        self.capital_giro.recolocar(linha)
 
     # ----- empréstimos -----
     def quanto_me_devem(self, mes=None):
