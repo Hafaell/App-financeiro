@@ -62,6 +62,7 @@ direto. Por isso há rotas que juntam o que uma tela precisa (`/api/inicio`, `/a
 | POST | `/api/lancamentos/{tabela}` | `adicionar_lancamento(...)`; `data_compra` opcional, só despesas |
 | PATCH | `/api/lancamentos/{tabela}/{id}` | `editar_lancamento(tabela, id, **campos)` |
 | DELETE | `/api/lancamentos/{tabela}/{id}` | `apagar_lancamento(tabela, id)`; devolve `apagada` |
+| GET | `/api/resumo?mes=` | `resumo_mes(mes)`: totais do mês, com o gasto de cada cartão (a lista de Despesas mostra os cartões a partir dele) |
 | GET | `/api/capital-giro?mes=` | `listar_capital_giro(mes)` |
 | POST | `/api/capital-giro` | `adicionar_capital_giro(descricao, valor, mes)` |
 | PATCH | `/api/capital-giro/{id}` | `editar_capital_giro(id, **campos)` |

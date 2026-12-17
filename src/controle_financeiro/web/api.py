@@ -151,6 +151,11 @@ def apagar_mes(fin: Fin, mes: str):
     return {"ok": fin.apagar_mes(mes)}
 
 
+@app.get("/api/resumo")
+def resumo(fin: Fin, mes: str = ""):
+    return fin.resumo_mes(mes or None)
+
+
 @app.get("/api/previsao")
 def previsao(fin: Fin, mes: str = ""):
     return fin.previsao_proximo_mes(mes or None)

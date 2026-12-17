@@ -2,25 +2,29 @@ import { useEffect, useState } from 'react'
 import { CapitalGiro } from './CapitalGiro'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
-import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
+import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, SeloCartao, Valor, Vazio } from '../componentes/ui'
 import { get, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
-import type { ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
+import type { ConfigDizimo, Lancamento, Resumo, Tabela } from '../lib/tipos'
 
 export function ReceitasDespesas() {
   const { mes } = useEstado()
   const { dados, erro, tentarDeNovo } = useDados(async () => {
-    const [receitas, despesas] = await Promise.all([
+    const [receitas, despesas, resumo] = await Promise.all([
       get<Lancamento[]>(`/api/lancamentos/receitas${q({ mes })}`),
       get<Lancamento[]>(`/api/lancamentos/despesas${q({ mes })}`),
+      get<Resumo>(`/api/resumo${q({ mes })}`),
     ])
-    return { receitas, despesas }
+    return { receitas, despesas, resumo }
   })
   const [aba, setAba] = useState<Tabela>('despesas')
   const [form, setForm] = useState<{ tabela: Tabela; item?: Lancamento } | null>(null)
 
   const soma = (l: Lancamento[]) => l.reduce((s, x) => s + x.valor, 0)
+  // Os cartões entram sozinhos nas despesas: o valor é o "meu cartão" do mês (o mesmo de Transações)
+  const cartoes = dados ? Object.entries(dados.resumo.cartoes).map(([nome, c]) => ({ nome, valor: c.meu_cartao })) : []
+  const despesasTotal = dados ? soma(dados.despesas) + dados.resumo.meu_cartao_total : 0
 
   return (
     <Pagina titulo="Receitas e despesas" descricao="Lançamentos à parte dos cartões. Receitas são copiadas na virada.">
@@ -28,9 +32,8 @@ export function ReceitasDespesas() {
         <>
           <FaixaNumeros>
             <Metrica rotulo="Receitas" valor={brl(soma(dados.receitas))} tom="positivo" />
-            <Metrica rotulo="Despesas" valor={brl(soma(dados.despesas))} />
-            <Metrica rotulo="Diferença" valor={brl(soma(dados.receitas) - soma(dados.despesas))}
-              detalhe="Sem contar o cartão" />
+            <Metrica rotulo="Despesas" valor={brl(despesasTotal)} detalhe="Com os cartões" />
+            <Metrica rotulo="Diferença" valor={brl(soma(dados.receitas) - despesasTotal)} />
           </FaixaNumeros>
           <div className="so-celular">
             <Abas opcoes={[{ valor: 'despesas', rotulo: 'Despesas' }, { valor: 'receitas', rotulo: 'Receitas' }]}
@@ -39,7 +42,8 @@ export function ReceitasDespesas() {
           <div className="colunas">
             {(['despesas', 'receitas'] as Tabela[]).map((t) => (
               <div key={t} className={aba === t ? '' : 'so-pc'}>
-                <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
+                <Lista tabela={t} itens={dados[t]} cartoes={t === 'despesas' ? cartoes : []}
+                  abrir={(item) => setForm({ tabela: t, item })} />
                 {t === 'despesas' && <Dizimo recarregar={tentarDeNovo} />}
                 {t === 'receitas' && <CapitalGiro />}
               </div>
@@ -53,8 +57,13 @@ export function ReceitasDespesas() {
   )
 }
 
-function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; abrir: (l?: Lancamento) => void }) {
-  const { mes, nomeCategoria, avisar } = useEstado()
+function Lista({ tabela, itens, cartoes, abrir }: {
+  tabela: Tabela
+  itens: Lancamento[]
+  cartoes: { nome: string; valor: number }[]
+  abrir: (l?: Lancamento) => void
+}) {
+  const { mes, nomeCategoria, avisar, inicio } = useEstado()
   const despesa = tabela === 'despesas'
   const selecao = useSelecao(`${mes}|${tabela}`)
   const lote = itens.map((l) => ({ id: l.id, valor: l.valor }))
@@ -67,8 +76,23 @@ function Lista({ tabela, itens, abrir }: { tabela: Tabela; itens: Lancamento[]; 
           <button className="botao" onClick={() => abrir()}>{despesa ? 'Nova despesa' : 'Nova receita'}</button>
         </div>
       )}>
-      {itens.length === 0 ? <Vazio>{despesa ? 'Nenhuma despesa neste mês.' : 'Nenhuma receita neste mês.'}</Vazio> : (
+      {itens.length === 0 && cartoes.length === 0 ? <Vazio>{despesa ? 'Nenhuma despesa neste mês.' : 'Nenhuma receita neste mês.'}</Vazio> : (
         <ul className="linhas">
+          {cartoes.map((c) => (
+            <li key={`cartao-${c.nome}`}>
+              <div className="linha">
+                <span className="linha-principal">
+                  <span className="linha-titulo"><SeloCartao nome={c.nome} cartoes={inicio.cartoes} /></span>
+                  <span className="linha-meta">
+                    <span className="etiqueta">Cartão</span>
+                    <span className="etiqueta">Automático</span>
+                    <span>Soma das compras do cartão neste mês</span>
+                  </span>
+                </span>
+                <Valor v={c.valor} />
+              </div>
+            </li>
+          ))}
           {itens.map((l) => (
             <li key={l.id} className={selecao.ativo ? `com-caixa${selecao.ids.has(l.id) ? ' marcada' : ''}` : undefined}>
               <CaixaLinha selecao={selecao} id={l.id} />

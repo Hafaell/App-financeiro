@@ -371,3 +371,12 @@ def test_capital_giro_valida_e_nao_vai_para_o_mes_seguinte(cliente):
     cliente.post("/api/meses/virar")
     assert cliente.get("/api/capital-giro").json() == []
     assert cliente.get("/api/painel").json()["resumo"]["capital_giro"] == 0
+
+
+def test_resumo_traz_o_gasto_de_cada_cartao(cliente):
+    cliente.post("/api/compras", json={"cartao": "inter", "item": "Mouse", "valor_parcela": 80, "parcelas": ""})
+    cliente.post("/api/compras", json={"cartao": "inter", "item": "Presente", "valor_parcela": 50, "pessoa": "Pai"})
+    resumo = cliente.get("/api/resumo").json()
+    assert resumo["cartoes"]["Inter"] == {"meu_cartao": 80, "com_emprestimos": 130}
+    assert resumo["cartoes"]["Nubank"] == {"meu_cartao": 0, "com_emprestimos": 0}
+    assert resumo["meu_cartao_total"] == 80
