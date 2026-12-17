@@ -40,7 +40,7 @@ export function Planejamento() {
                     <tr>
                       <th>Mês</th>
                       {inicio.cartoes.map((c) => <th key={c.id} className="direita">{c.nome}</th>)}
-                      <th className="direita">Despesas</th>
+                      <th className="direita">Recorrentes</th>
                       <th className="direita">Dízimo</th>
                       <th className="direita">Total</th>
                     </tr>
