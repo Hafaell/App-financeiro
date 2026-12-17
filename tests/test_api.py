@@ -183,6 +183,8 @@ def test_exportar_backup_com_senha(cliente):
 def test_renda_e_cartao(cliente):
     cliente.put("/api/renda", json={"valor": "5000"})
     assert cliente.get("/api/renda").json()["valor"] == 5000
+    cliente.put("/api/renda", json={"valor": "2500"})  # mês que já tem renda: atualiza, sem duplicar
+    assert cliente.get("/api/renda").json()["valor"] == 2500
     assert cliente.post("/api/cartoes", json={"nome": "C6", "cor": "#222222"}).json()["ok"]
     cid = cliente.get("/api/inicio").json()["cartoes"][-1]["id"]
     assert cliente.patch(f"/api/cartoes/{cid}/datas", json={"dia_fechamento": 3}).json()["ok"]

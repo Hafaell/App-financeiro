@@ -101,7 +101,9 @@ class Rendas:
     def definir(self, valor, mes=None) -> bool:
         m = self.meses.interpretar(mes)
         self.meses.exigir(m)
-        self.banco.gravar(
-            "INSERT INTO rendas (mes, valor) VALUES (?,?) "
-            "ON CONFLICT(mes) DO UPDATE SET valor = excluded.valor", (m, dinheiro(valor)))
+        # Sem ON CONFLICT(mes): no Supabase a chave é (user_id, mes) e esse comando dava erro
+        v = dinheiro(valor)
+        _, n = self.banco.gravar("UPDATE rendas SET valor = ? WHERE mes = ?", (v, m))
+        if n == 0:
+            self.banco.gravar("INSERT INTO rendas (mes, valor) VALUES (?,?)", (m, v))
         return True
