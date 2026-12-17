@@ -16,7 +16,6 @@ export const SECOES: { titulo: string; itens: ItemMenu[] }[] = [
     itens: [
       { caminho: '/', rotulo: 'Visão geral', curto: 'Início' },
       { caminho: '/receitas-e-despesas', rotulo: 'Receitas e despesas' },
-      { caminho: '/capital-de-giro', rotulo: 'Capital de giro' },
       { caminho: '/transacoes', rotulo: 'Transações' },
       { caminho: '/planejamento', rotulo: 'Planejamento' },
       { caminho: '/comparativo', rotulo: 'Comparativo' },

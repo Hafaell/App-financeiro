@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Campo, Carregando, ErroCarga, FaixaNumeros, Formulario, Metrica, Modal, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
+import { Campo, Carregando, ErroCarga, Formulario, Modal, Secao, Valor, Vazio } from '../componentes/ui'
 import { del, get, patch, post, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data, nomeMes, valorCampo } from '../lib/formato'
 import type { CapitalGiro as Item } from '../lib/tipos'
 
-/** Capital de giro: lançamentos à parte das receitas. Cada um soma ao saldo do mês; não entra no dízimo. */
+/** Capital de giro: container à parte, dentro de Receitas e despesas. Cada lançamento soma ao saldo do mês;
+ *  não é receita, então não entra no dízimo, e não vai para o mês seguinte. */
 export function CapitalGiro() {
   const { mes } = useEstado()
   const { dados, erro, tentarDeNovo } = useDados(() => get<Item[]>(`/api/capital-giro${q({ mes })}`))
@@ -13,39 +14,34 @@ export function CapitalGiro() {
   const total = (dados ?? []).reduce((s, x) => s + x.valor, 0)
 
   return (
-    <Pagina titulo="Capital de giro"
-      descricao="Fica à parte das receitas e soma ao seu saldo. Não entra no dízimo e não vai para o mês seguinte.">
+    <Secao titulo="Capital de giro"
+      descricao="Fica à parte das receitas e soma ao seu saldo. Não entra no dízimo nem vai para o mês seguinte."
+      acoes={<button className="botao" onClick={() => setForm({})}>Novo capital de giro</button>}>
       {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : !dados ? <Carregando /> : (
-        <>
-          <FaixaNumeros>
-            <Metrica rotulo={`Capital de giro em ${nomeMes(mes)}`} valor={brl(total)} tom="positivo"
-              detalhe="Já somado ao saldo do mês" />
-          </FaixaNumeros>
-          <Secao titulo="Lançamentos"
-            acoes={<button className="botao" onClick={() => setForm({})}>Novo capital de giro</button>}>
-            {dados.length === 0 ? <Vazio>Nenhum capital de giro neste mês.</Vazio> : (
-              <ul className="linhas">
-                {dados.map((l) => (
-                  <li key={l.id}>
-                    <button className="linha" onClick={() => setForm({ item: l })}>
-                      <span className="linha-principal">
-                        <span className="linha-titulo">{l.descricao}</span>
-                        <span className="linha-meta"><span>Lançado em {data(l.data_lancamento)}</span></span>
-                      </span>
-                      <Valor v={l.valor} tom="positivo" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Secao>
-        </>
+        dados.length === 0 ? <Vazio>Nenhum capital de giro em {nomeMes(mes)}.</Vazio> : (
+          <>
+            <ul className="linhas">
+              {dados.map((l) => (
+                <li key={l.id}>
+                  <button className="linha" onClick={() => setForm({ item: l })}>
+                    <span className="linha-principal">
+                      <span className="linha-titulo">{l.descricao}</span>
+                      <span className="linha-meta"><span>Lançado em {data(l.data_lancamento)}</span></span>
+                    </span>
+                    <Valor v={l.valor} tom="positivo" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="suave pequeno">Total somado ao saldo: {brl(total)}</p>
+          </>
+        )
       )}
       <Modal titulo={form?.item ? 'Editar capital de giro' : 'Novo capital de giro'} aberto={form !== null}
         fechar={() => setForm(null)}>
         {form && <Campos key={form.item?.id ?? 'novo'} item={form.item} fechar={() => setForm(null)} />}
       </Modal>
-    </Pagina>
+    </Secao>
   )
 }
 

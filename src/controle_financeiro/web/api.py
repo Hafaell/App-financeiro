@@ -298,7 +298,7 @@ def apagar_lancamento(fin: Fin, tabela: Tabela, id_: int):
     return {"ok": True, "apagada": linha}
 
 
-# ----- capital de giro (aba própria; soma ao saldo, fora das receitas e do dízimo) -----
+# ----- capital de giro (container em Receitas e despesas; soma ao saldo, fora das receitas e do dízimo) -----
 
 class NovoCapitalGiro(BaseModel):
     descricao: str

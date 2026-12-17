@@ -2,7 +2,7 @@
 -- Capital de giro: lançamentos à parte das receitas, que somam ao saldo do mês.
 -- (O dízimo continua calculado só sobre as receitas.)
 -- Rode no SQL Editor do Supabase, uma vez. Depois, feche e abra o app de novo.
--- Enquanto não rodar, o app funciona normalmente, só sem a aba Capital de giro.
+-- Enquanto não rodar, o app funciona normalmente, só sem o container Capital de giro.
 -- É seguro rodar de novo: não altera nada se a tabela já existir.
 -- =====================================================================
 

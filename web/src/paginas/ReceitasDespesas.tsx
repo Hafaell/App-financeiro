@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CapitalGiro } from './CapitalGiro'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
 import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
@@ -40,6 +41,7 @@ export function ReceitasDespesas() {
               <div key={t} className={aba === t ? '' : 'so-pc'}>
                 <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
                 {t === 'despesas' && <Dizimo recarregar={tentarDeNovo} />}
+                {t === 'receitas' && <CapitalGiro />}
               </div>
             ))}
           </div>

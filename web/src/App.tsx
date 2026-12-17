@@ -15,7 +15,6 @@ import { Planejamento } from './paginas/Planejamento'
 import { Comparativo } from './paginas/Comparativo'
 import { Emprestimos } from './paginas/Emprestimos'
 import { Caixinhas } from './paginas/Caixinhas'
-import { CapitalGiro } from './paginas/CapitalGiro'
 import { Importar } from './paginas/Importar'
 import { Ferramentas } from './paginas/Ferramentas'
 
@@ -23,7 +22,6 @@ const PAGINAS: Record<string, () => JSX.Element> = {
   '/': VisaoGeral,
   '/transacoes': Transacoes,
   '/receitas-e-despesas': ReceitasDespesas,
-  '/capital-de-giro': CapitalGiro,
   '/planejamento': Planejamento,
   '/comparativo': Comparativo,
   '/emprestimos': Emprestimos,
