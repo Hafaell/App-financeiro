@@ -45,7 +45,8 @@ export function VisaoGeral() {
 function Conteudo({ p }: { p: Painel }) {
   const r = p.resumo
   const saiu = r.despesas_manuais + r.meu_cartao_total
-  const usoReceita = r.receitas > 0 ? (saiu / r.receitas) * 100 : null
+  const entrou = r.receitas + r.capital_giro  // o capital de giro também é dinheiro que entrou
+  const usoReceita = entrou > 0 ? (saiu / entrou) * 100 : null
 
   return (
     <>
@@ -70,7 +71,18 @@ function Conteudo({ p }: { p: Painel }) {
         <div className="saldo-fluxo">
           <div className="fluxo-linha">
             <span>Entrou</span>
-            <strong>{brl(r.receitas)}</strong>
+            <span className="fluxo-entrou">
+              <strong>{brl(r.receitas)}</strong>
+              {r.capital_giro > 0 && (
+                <>
+                  <span className="fluxo-mais" aria-hidden="true">+</span>
+                  <span className="fluxo-capital">
+                    <small>Capital de giro</small>
+                    <strong>{brl(r.capital_giro)}</strong>
+                  </span>
+                </>
+              )}
+            </span>
           </div>
           <div className="fluxo-barra" aria-hidden="true">
             <div className="fluxo-saiu" style={{ width: `${Math.min(100, usoReceita ?? (saiu > 0 ? 100 : 0))}%` }} />
@@ -79,7 +91,7 @@ function Conteudo({ p }: { p: Painel }) {
             <span>Saiu</span>
             <strong>{brl(saiu)}</strong>
           </div>
-          {usoReceita !== null && <span className="saldo-nota">As despesas usaram {pct(usoReceita)} do que entrou.</span>}
+          {usoReceita !== null && <span className="saldo-nota">As despesas usaram {pct(usoReceita)} do que entrou{r.capital_giro > 0 ? ', já com o capital de giro' : ''}.</span>}
         </div>
       </section>
 

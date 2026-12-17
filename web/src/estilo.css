@@ -166,6 +166,10 @@ main { padding: 24px 32px 48px; max-width: 1180px; margin: 0 auto; }
 .saldo-fluxo { display: flex; flex-direction: column; gap: 8px; }
 .fluxo-linha { display: flex; justify-content: space-between; font-size: 0.95rem; }
 .fluxo-linha strong { color: #fff; font-weight: 800; }
+.fluxo-entrou { display: flex; align-items: flex-end; gap: 6px; }
+.fluxo-mais { color: var(--menta); font-weight: 800; }
+.fluxo-capital { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.fluxo-capital small { color: var(--menta); font-size: 0.7rem; font-weight: 600; }
 .fluxo-barra { height: 10px; border-radius: 5px; background: var(--menta); overflow: hidden; }
 .fluxo-saiu { height: 100%; background: var(--despesa); border-radius: 5px; }
 
