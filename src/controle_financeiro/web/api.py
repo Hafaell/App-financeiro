@@ -134,11 +134,9 @@ def inicio(fin: Fin):
 def painel(fin: Fin, mes: str = ""):
     """Tudo da Visão geral numa requisição: resumo, gasto por categoria, orçamento e alertas."""
     m = fin.meses.interpretar(mes)
-    capital = fin.obter_capital_giro(m)
     return {"mes": m, "resumo": fin.resumo_mes(m), "gasto": _gasto(fin, m),
             "categorias": fin.listar_categorias(), "alertas": fin.alertas_faturas(date.today()),
-            "renda": fin.obter_renda(m), "capital_giro": capital["saldo"],
-            "capital_giro_a_repor": capital["a_repor"]}
+            "renda": fin.obter_renda(m)}
 
 
 # ----- meses e resumo -----
@@ -348,51 +346,6 @@ def obter_dizimo(fin: Fin, mes: str = ""):
 @app.put("/api/dizimo")
 def definir_dizimo(fin: Fin, dados: ConfigDizimo):
     return fin.definir_dizimo(dados.modo, dados.base, dados.percentual, dados.valor, dados.mes or None)
-
-
-class MovimentoCapitalGiro(BaseModel):
-    valor: Valor
-    mes: Optional[str] = None
-
-
-class MetaCapitalGiro(BaseModel):
-    valor: Valor
-    mes: Optional[str] = None
-
-
-class PagamentoCapitalGiro(BaseModel):
-    id: str
-    mes: Optional[str] = None
-
-
-@app.put("/api/capital-giro/meta")
-def definir_meta_capital_giro(fin: Fin, dados: MetaCapitalGiro):
-    return fin.definir_meta_capital_giro(dados.valor, dados.mes or None)
-
-
-@app.post("/api/capital-giro/excluir")
-def excluir_retirada_capital_giro(fin: Fin, dados: PagamentoCapitalGiro):
-    return fin.excluir_retirada_capital_giro(dados.id, dados.mes or None)
-
-
-@app.post("/api/capital-giro/pagar")
-def pagar_capital_giro(fin: Fin, dados: PagamentoCapitalGiro):
-    return fin.pagar_capital_giro(dados.id, dados.mes or None)
-
-
-@app.get("/api/capital-giro")
-def obter_capital_giro(fin: Fin, mes: str = ""):
-    return fin.obter_capital_giro(mes or None)
-
-
-@app.post("/api/capital-giro/guardar")
-def guardar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
-    return fin.guardar_capital_giro(dados.valor, dados.mes or None)
-
-
-@app.post("/api/capital-giro/retirar")
-def retirar_capital_giro(fin: Fin, dados: MovimentoCapitalGiro):
-    return fin.retirar_capital_giro(dados.valor, dados.mes or None)
 
 
 def _gasto(fin, mes):

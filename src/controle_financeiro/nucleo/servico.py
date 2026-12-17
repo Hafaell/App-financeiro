@@ -9,7 +9,6 @@ from controle_financeiro.config import PASTA
 from controle_financeiro.nucleo import pluggy
 from controle_financeiro.dados.banco import criar_banco
 from controle_financeiro.nucleo.caixinhas import Caixinhas
-from controle_financeiro.nucleo.capital_giro import CapitalGiro
 from controle_financeiro.nucleo.dizimo import Dizimo
 from controle_financeiro.nucleo.copias import CopiasEmPasta, CopiasNoBanco
 from controle_financeiro.nucleo.ferramentas import Ferramentas
@@ -40,9 +39,8 @@ class Financas:
         self.categorias = Categorias(banco, self.meses)
         self.rendas = Rendas(banco, self.meses)
         self.dizimo = Dizimo(banco, self.meses)
-        self.capital_giro = CapitalGiro(banco, self.meses)
         self.planejamento = Planejamento(banco, self.meses, self.cartoes, self.dizimo)
-        self.resumo = Resumo(banco, self.cartoes, self.meses, self.emprestimos, self.capital_giro)
+        self.resumo = Resumo(banco, self.cartoes, self.meses, self.emprestimos)
         self.ferramentas = Ferramentas(banco, self.meses, self.resumo)
         self.virada = Virada(banco, self.meses, self.dizimo)
         # Desktop: arquivos na pasta; versão web: tabela backups no Supabase
@@ -338,38 +336,6 @@ class Financas:
         self.dizimo.definir(modo, base, percentual, valor, mes)
         self._sinc_dizimo(mes)
         return self.dizimo.obter(mes)
-
-    # ----- capital de giro -----
-    def obter_capital_giro(self, mes=None):
-        m = self.meses.interpretar(mes)
-        saldo, meta = self.capital_giro.saldo(), self.capital_giro.meta()
-        return {"saldo": saldo, "meta": meta, "falta": round(max(meta - saldo, 0), 2),
-                "a_repor": self.capital_giro.a_repor(), "movimentos": self.capital_giro.movimentos(),
-                "efeito_no_mes": self.capital_giro.efeito_no_mes(m), "mes": m}
-
-    def definir_meta_capital_giro(self, valor, mes=None):
-        self.capital_giro.definir_meta(valor)
-        return self.obter_capital_giro(mes)
-
-    def excluir_retirada_capital_giro(self, id_, mes=None):
-        """Apaga de vez uma retirada: o valor não volta para a reserva."""
-        self.capital_giro.excluir(id_)
-        return self.obter_capital_giro(mes)
-
-    def pagar_capital_giro(self, id_, mes=None):
-        """Repõe uma retirada: sai do histórico, volta à reserva e desconta do saldo do mês."""
-        self.capital_giro.pagar(id_, mes)
-        return self.obter_capital_giro(mes)
-
-    def guardar_capital_giro(self, valor, mes=None):
-        """Tira da conta e põe na reserva (o saldo do mês desce). Não vira receita nem despesa."""
-        self.capital_giro.guardar(valor, mes)
-        return self.obter_capital_giro(mes)
-
-    def retirar_capital_giro(self, valor, mes=None):
-        """Tira da reserva e põe na conta (o saldo do mês sobe). Não vira receita nem despesa."""
-        self.capital_giro.retirar(valor, mes)
-        return self.obter_capital_giro(mes)
 
     # ----- resumo -----
     def resumo_mes(self, mes=None):

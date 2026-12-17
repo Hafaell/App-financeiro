@@ -13,8 +13,6 @@ interface Painel {
   categorias: Categoria[]
   alertas: Alerta[]
   renda: number | null
-  capital_giro?: number
-  capital_giro_a_repor?: number
 }
 
 const SEM_CATEGORIA = '#A9B7B3'
@@ -61,12 +59,6 @@ function Conteudo({ p }: { p: Painel }) {
         </div>
       )}
 
-      {(p.capital_giro_a_repor ?? 0) > 0 && (
-        <div className="alerta" role="note">
-          <p>Você tem {brl(p.capital_giro_a_repor ?? 0)} do capital de giro para repor. Pague em Receitas e despesas quando puder.</p>
-        </div>
-      )}
-
       <section className="painel-saldo" aria-label={`Saldo de ${nomeMes(p.mes)}`}>
         <div className="saldo-principal">
           <span className="saldo-rotulo">Saldo de {nomeMes(p.mes)}</span>
@@ -98,11 +90,6 @@ function Conteudo({ p }: { p: Painel }) {
         <Metrica rotulo="Renda do mês" valor={r.renda ? brl(r.renda) : '—'}
           detalhe={r.cartao_percentual_renda != null ? `O cartão consome ${pct(r.cartao_percentual_renda)}` : 'Defina em Ferramentas'}
           tom={r.cartao_percentual_renda != null && r.cartao_percentual_renda > 50 ? 'negativo' : 'normal'} />
-      </FaixaNumeros>
-
-      <FaixaNumeros>
-        <Metrica rotulo="Capital de giro" valor={brl(p.capital_giro ?? 0)}
-          detalhe={r.capital_giro_no_mes ? `Neste mês: ${r.capital_giro_no_mes > 0 ? "+" : "-"}${brl(Math.abs(r.capital_giro_no_mes))} no saldo` : "Reserva fora da conta e fora das receitas"} tom="positivo" />
       </FaixaNumeros>
 
       <div className="colunas">

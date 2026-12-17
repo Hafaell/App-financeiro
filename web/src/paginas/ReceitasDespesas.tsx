@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { FormLancamento } from '../componentes/formularios'
 import { BarraLote, CaixaLinha, useSelecao } from '../componentes/selecao'
-import { Abas, Barra, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio, useConfirmar } from '../componentes/ui'
-import { get, post, put, q } from '../lib/api'
+import { Abas, Carregando, ErroCarga, FaixaNumeros, Metrica, Pagina, Secao, Valor, Vazio } from '../componentes/ui'
+import { get, put, q } from '../lib/api'
 import { useDados, useEstado } from '../lib/estado'
 import { brl, data } from '../lib/formato'
-import type { CapitalGiro as CapitalGiroDados, ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
+import type { ConfigDizimo, Lancamento, Tabela } from '../lib/tipos'
 
 export function ReceitasDespesas() {
   const { mes } = useEstado()
@@ -40,7 +40,6 @@ export function ReceitasDespesas() {
               <div key={t} className={aba === t ? '' : 'so-pc'}>
                 <Lista tabela={t} itens={dados[t]} abrir={(item) => setForm({ tabela: t, item })} />
                 {t === 'despesas' && <Dizimo recarregar={tentarDeNovo} />}
-                {t === 'receitas' && <CapitalGiro recarregar={tentarDeNovo} />}
               </div>
             ))}
           </div>
@@ -186,143 +185,5 @@ function Dizimo({ recarregar }: { recarregar: () => void }) {
         </>
       )}
     </Secao>
-  )
-}
-
-/** Capital de giro: reserva separada da conta, com guardar e retirar em seções próprias. Nunca vira receita nem despesa. */
-function CapitalGiro({ recarregar }: { recarregar: () => void }) {
-  const { mes, avisar, atualizar } = useEstado()
-  const { dados, erro, tentarDeNovo } = useDados(() => get<CapitalGiroDados>(`/api/capital-giro${q({ mes })}`))
-  const [guardar, setGuardar] = useState('')
-  const [retirar, setRetirar] = useState('')
-  const [meta, setMeta] = useState('')
-  const [falha, setFalha] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const [perguntar, confirmacao] = useConfirmar()
-
-  useEffect(() => {
-    if (dados) setMeta(dados.meta ? String(dados.meta).replace('.', ',') : '')
-  }, [dados])
-
-  const executar = async (acao: () => Promise<unknown>, mensagem: string, depois?: () => void) => {
-    setOcupado(true)
-    setFalha(null)
-    try {
-      await acao()
-      depois?.()
-      tentarDeNovo()
-      await atualizar()
-      recarregar()
-      avisar(mensagem)
-    } catch (e) {
-      setFalha(e instanceof Error ? e.message : String(e))
-    } finally {
-      setOcupado(false)
-    }
-  }
-
-  const pendentes = (dados?.movimentos ?? []).filter((m) => m.tipo === 'retirada')
-
-  return (
-    <>
-      {confirmacao}
-      <Secao titulo="Capital de giro fixo"
-        descricao="Reserva separada da sua conta, para quando você receber menos. Guardar desconta do saldo da conta; não aparece em receitas nem em despesas.">
-        {erro && !dados ? <ErroCarga mensagem={erro} tentarDeNovo={tentarDeNovo} /> : (
-          <>
-            <form className="dizimo-manual capital-giro-form" onSubmit={(e) => {
-              e.preventDefault()
-              executar(() => put('/api/capital-giro/meta', { valor: meta || '0', mes }), 'Meta do capital de giro salva.')
-            }}>
-              <label className="dizimo-opcao">
-                <span>Meu capital de giro fixo</span>
-                <input className="dizimo-numero" value={meta} inputMode="decimal" placeholder="R$ 0,00"
-                  aria-label="Capital de giro fixo (meta)" onChange={(e) => setMeta(e.target.value)} />
-                <button className="botao" disabled={ocupado}>Salvar</button>
-              </label>
-            </form>
-            {dados && dados.meta > 0 && (
-              <div className="capital-giro-progresso">
-                <Barra valor={dados.saldo} total={dados.meta} />
-                <span className="suave pequeno">
-                  {dados.falta > 0 ? `Faltam ${brl(dados.falta)} para chegar a ${brl(dados.meta)}` : `Meta de ${brl(dados.meta)} atingida`}
-                </span>
-              </div>
-            )}
-            <ul className="linhas linhas-simples">
-              <li className="linha">
-                <span className="linha-principal">
-                  <span className="linha-titulo">Guardado</span>
-                  <span className="linha-meta"><span>Fora da conta bancária</span></span>
-                </span>
-                <Valor v={dados?.saldo ?? 0} />
-              </li>
-            </ul>
-            <form className="dizimo-manual capital-giro-form" onSubmit={(e) => {
-              e.preventDefault()
-              executar(() => post('/api/capital-giro/guardar', { valor: guardar, mes }),
-                'Guardado: saiu do saldo da conta.', () => setGuardar(''))
-            }}>
-              <label className="dizimo-opcao">
-                <input className="dizimo-numero" value={guardar} inputMode="decimal" placeholder="R$ 0,00"
-                  aria-label="Quanto guardar no capital de giro" onChange={(e) => setGuardar(e.target.value)} />
-                <button className="botao" disabled={ocupado || !guardar}>Guardar</button>
-              </label>
-            </form>
-          </>
-        )}
-      </Secao>
-
-      <Secao titulo="Retirar do capital de giro"
-        descricao="O valor entra no saldo da sua conta e fica aqui como pendente, até você repor com o botão Pagar.">
-        {dados && (
-          <>
-            <form className="dizimo-manual capital-giro-form" onSubmit={(e) => {
-              e.preventDefault()
-              executar(() => post('/api/capital-giro/retirar', { valor: retirar, mes }),
-                'Retirado: entrou no saldo da conta.', () => setRetirar(''))
-            }}>
-              <label className="dizimo-opcao">
-                <input className="dizimo-numero" value={retirar} inputMode="decimal" placeholder="R$ 0,00"
-                  aria-label="Quanto retirar do capital de giro" onChange={(e) => setRetirar(e.target.value)} />
-                <button className="botao" disabled={ocupado || !retirar}>Retirar</button>
-              </label>
-              {falha && <p className="erro-form" role="alert">{falha}</p>}
-            </form>
-            {pendentes.length === 0 ? <Vazio>Nada a repor.</Vazio> : (
-              <>
-                <p className="suave pequeno">A repor: {brl(dados.a_repor)}</p>
-                <ul className="linhas linhas-simples">
-                  {pendentes.map((m) => (
-                    <li key={m.id} className="linha">
-                      <span className="linha-principal">
-                        <span className="linha-titulo">Retirado para a conta</span>
-                        <span className="linha-meta"><span>{data(m.data)}</span></span>
-                      </span>
-                      <span className="num">{brl(m.valor)}</span>
-                      <button type="button" className="botao" disabled={ocupado}
-                        onClick={() => executar(() => post('/api/capital-giro/pagar', { id: m.id, mes }),
-                          'Reposto: voltou para o capital de giro e saiu da conta.')}>
-                        Pagar
-                      </button>
-                      <button type="button" className="botao" disabled={ocupado}
-                        onClick={() => perguntar(`Deseja realmente excluir a retirada de ${brl(m.valor)}? Ela será apagada de vez e o valor não volta para o guardado.`, async () => {
-                          await post('/api/capital-giro/excluir', { id: m.id, mes })
-                          tentarDeNovo()
-                          await atualizar()
-                          recarregar()
-                          avisar('Retirada excluída.')
-                        }, 'Excluir')}>
-                        Excluir
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </>
-        )}
-      </Secao>
-    </>
   )
 }

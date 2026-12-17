@@ -291,36 +291,6 @@ def test_dizimo_nao_duplica_ao_listar_varias_vezes(cliente):
     assert _despesas(cliente) == [("Dízimo", 100)]
 
 
-def test_capital_giro_guarda_historico_e_mexe_so_no_saldo_do_mes(cliente):
-    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
-    saldo_antes = cliente.get("/api/painel").json()["resumo"]["saldo"]
-    assert cliente.get("/api/capital-giro").json()["saldo"] == 0
-    # guardar tira da conta
-    assert cliente.post("/api/capital-giro/guardar", json={"valor": 200}).json()["saldo"] == 200
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == saldo_antes - 200
-    # retirar devolve para a conta, sem criar linha em Receitas
-    resp = cliente.post("/api/capital-giro/retirar", json={"valor": "50,50"}).json()
-    assert resp["saldo"] == 149.5 and resp["efeito_no_mes"] == -149.5
-    assert [m["tipo"] for m in resp["movimentos"]] == ["retirada", "guardado"]
-    assert [r["descricao"] for r in cliente.get("/api/lancamentos/receitas").json()] == ["Salário"]
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == saldo_antes - 149.5
-    # devolver o que tinha tirado desconta de novo
-    cliente.post("/api/capital-giro/guardar", json={"valor": 50.5})
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == saldo_antes - 200
-    assert len(cliente.get("/api/capital-giro").json()["movimentos"]) == 3
-    # nada disso entra no dízimo nem nas despesas
-    assert _despesas(cliente) == [("Dízimo", 100)]
-
-
-def test_capital_giro_nao_deixa_retirar_mais_que_o_saldo_nem_valor_zero(cliente):
-    cliente.post("/api/capital-giro/guardar", json={"valor": 100})
-    assert cliente.post("/api/capital-giro/retirar", json={"valor": 100.01}).status_code == 400
-    assert cliente.post("/api/capital-giro/retirar", json={"valor": 0}).status_code == 400
-    assert cliente.post("/api/capital-giro/guardar", json={"valor": 0}).status_code == 400
-    capital = cliente.get("/api/capital-giro").json()
-    assert capital["saldo"] == 100 and len(capital["movimentos"]) == 1
-
-
 def test_planejamento_mostra_tudo_que_cai_nos_proximos_meses(cliente):
     cliente.post("/api/compras", json={"cartao": "Inter", "item": "Curso", "valor_parcela": 100, "parcelas": "1/2"})
     cliente.post("/api/compras", json={"cartao": "Inter", "item": "Streaming", "valor_parcela": 30,
@@ -333,46 +303,6 @@ def test_planejamento_mostra_tudo_que_cai_nos_proximos_meses(cliente):
     assert p1["por_cartao"]["Inter"] == 130 and p1["despesas"] == 800 and p1["dizimo"] == 300
     assert p1["total"] == 1230
     assert p2["por_cartao"]["Inter"] == 30 and p2["total"] == 1130  # acabou a parcela do curso
-
-
-def test_capital_giro_meta_fixa_e_pagar_a_retirada(cliente):
-    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
-    base = cliente.get("/api/painel").json()["resumo"]["saldo"]
-    assert cliente.put("/api/capital-giro/meta", json={"valor": 1400}).json()["falta"] == 1400
-    cliente.post("/api/capital-giro/guardar", json={"valor": 1000})
-    r = cliente.post("/api/capital-giro/retirar", json={"valor": 300}).json()
-    assert r["saldo"] == 700 and r["meta"] == 1400 and r["falta"] == 700 and r["a_repor"] == 300
-    retirada = next(m for m in r["movimentos"] if m["tipo"] == "retirada")
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == base - 700
-    # pagar: some da lista, volta para a reserva e desconta da conta
-    r = cliente.post("/api/capital-giro/pagar", json={"id": retirada["id"]}).json()
-    assert r["saldo"] == 1000 and r["a_repor"] == 0 and r["falta"] == 400
-    assert [m["tipo"] for m in r["movimentos"]] == ["guardado", "guardado"]
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == base - 1000  # -1000 guardado; a retirada (+300) e a reposição (-300) se anulam
-    # não dá para pagar duas vezes
-    assert cliente.post("/api/capital-giro/pagar", json={"id": retirada["id"]}).status_code == 400
-    assert cliente.put("/api/capital-giro/meta", json={"valor": -5}).status_code == 400
-
-
-def test_painel_avisa_quando_ha_capital_de_giro_a_repor(cliente):
-    assert cliente.get("/api/painel").json()["capital_giro_a_repor"] == 0
-    cliente.post("/api/capital-giro/guardar", json={"valor": 500})
-    cliente.post("/api/capital-giro/retirar", json={"valor": 120})
-    painel = cliente.get("/api/painel").json()
-    assert painel["capital_giro_a_repor"] == 120 and painel["capital_giro"] == 380
-
-
-def test_capital_giro_excluir_retirada_apaga_sem_devolver_a_reserva(cliente):
-    cliente.post("/api/lancamentos/receitas", json={"descricao": "Salário", "valor": 1000})
-    cliente.post("/api/capital-giro/guardar", json={"valor": 400})
-    antes = cliente.get("/api/painel").json()["resumo"]["saldo"]
-    r = cliente.post("/api/capital-giro/retirar", json={"valor": 150}).json()
-    assert r["saldo"] == 250 and r["a_repor"] == 150
-    retirada = next(m for m in r["movimentos"] if m["tipo"] == "retirada")
-    r = cliente.post("/api/capital-giro/excluir", json={"id": retirada["id"]}).json()
-    assert r["saldo"] == 250 and r["a_repor"] == 0 and [m["tipo"] for m in r["movimentos"]] == ["guardado"]
-    assert cliente.get("/api/painel").json()["resumo"]["saldo"] == antes
-    assert cliente.post("/api/capital-giro/excluir", json={"id": retirada["id"]}).status_code == 400
 
 
 def test_planejamento_soma_despesa_parcelada_ate_a_ultima_parcela(cliente):

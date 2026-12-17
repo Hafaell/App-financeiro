@@ -3,12 +3,11 @@ from controle_financeiro.nucleo.utilidades import nome_mes
 
 
 class Resumo:
-    def __init__(self, banco, cartoes, meses, emprestimos, capital_giro=None):
+    def __init__(self, banco, cartoes, meses, emprestimos):
         self.banco = banco
         self.cartoes = cartoes
         self.meses = meses
         self.emprestimos = emprestimos
-        self.capital_giro = capital_giro
 
     def do_mes(self, mes=None) -> dict:
         m = self.meses.interpretar(mes)
@@ -26,7 +25,6 @@ class Resumo:
         renda = renda_linhas[0]["valor"] if renda_linhas else None
         receitas = round(self._soma("receitas", m), 2)
         despesas = round(self._soma("despesas", m), 2)
-        capital = self.capital_giro.efeito_no_mes(m) if self.capital_giro else 0.0
         return {
             "mes": nome_mes(m),
             "cartoes": por_cartao,
@@ -34,8 +32,7 @@ class Resumo:
             "cartoes_com_emprestimos_total": com_total,
             "receitas": receitas,
             "despesas_manuais": despesas,
-            "capital_giro_no_mes": capital,  # retiradas menos o que foi guardado de volta
-            "saldo": round(receitas - despesas - meu_total + capital, 2),
+            "saldo": round(receitas - despesas - meu_total, 2),
             "a_receber_de_pessoas": round(
                 sum(d["em_aberto"] for d in self.emprestimos.por_pessoa(m)), 2),
             "renda": renda,
