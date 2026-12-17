@@ -241,12 +241,14 @@ button.linha:hover { background: var(--primaria-clara); }
 .legenda { display: flex; gap: 16px; font-size: 0.82rem; color: var(--texto-suave); }
 .cor-receita { background: var(--primaria); }
 .cor-despesa { background: var(--despesa); }
-.barras-meses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.barras-meses li { display: grid; grid-template-columns: 7.5rem 1fr 7.5rem; align-items: center; gap: 12px; }
-.bm-nome { font-weight: 700; }
-.bm-barras { display: flex; flex-direction: column; gap: 3px; }
-.bm-barras span { height: 9px; border-radius: 0 5px 5px 0; min-width: 2px; }
-.bm-saldo { text-align: right; font-weight: 700; }
+/* gráfico em pé: duas colunas por mês (entrou e saiu), saldo embaixo */
+.graf-rolagem { overflow-x: auto; margin-top: 12px; padding-bottom: 4px; }
+.graf-meses { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; min-width: min-content; }
+.graf-meses li { flex: 1 0 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gm-barras { height: 220px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; border-bottom: 1px solid var(--borda); }
+.gm-barras span { width: 24px; max-width: 40%; min-height: 2px; border-radius: 5px 5px 0 0; }
+.gm-nome { font-weight: 700; font-size: 0.85rem; text-align: center; }
+.gm-saldo { font-weight: 700; font-size: 0.85rem; }
 
 .caixinhas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .caixinha { width: 100%; height: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
@@ -356,8 +358,7 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscro
   .filtros { flex-direction: column; align-items: stretch; }
   .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
   .chip { flex: none; }
-  .barras-meses li { grid-template-columns: 5.5rem 1fr; }
-  .bm-saldo { grid-column: 2; text-align: left; font-size: 0.85rem; }
+  .gm-barras { height: 170px; }
   .duas-colunas { grid-template-columns: 1fr; }
   .pagina-topo .pagina-acoes .botao.primario { width: 100%; }
   .pagina-acoes { width: 100%; }

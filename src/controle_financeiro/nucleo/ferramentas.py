@@ -48,7 +48,7 @@ class Ferramentas:
             r = self.resumo.do_mes(m)
             saida.append({"mes": m, "nome": r["mes"], "receitas": r["receitas"],
                           "despesas": round(r["despesas_manuais"] + r["meu_cartao_total"], 2),
-                          "saldo": r["saldo"], "meu_cartao": r["meu_cartao_total"],
+                          "capital_giro": r["capital_giro"], "saldo": r["saldo"], "meu_cartao": r["meu_cartao_total"],
                           "a_receber": r["a_receber_de_pessoas"]})
         return saida
 
